@@ -1,0 +1,857 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MaintainIQ — AI-Powered QR Maintenance Platform</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=DM+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
+<style>
+/* ===== THEME VARIABLES ===== */
+:root{--bg:#08090C;--bg2:#0F1117;--card:#161921;--card-h:#1C1F2B;--input:#0C0D12;--accent:#E8A019;--accent-h:#C98A14;--accent-l:rgba(232,160,25,.08);--accent-glow:rgba(232,160,25,.15);--success:#22C55E;--danger:#EF4444;--warning:#FACC15;--info:#06B6D4;--purple:#A78BFA;--t1:#F1F3F7;--t2:#878E9F;--t3:#4A5068;--border:#1E2231;--border-l:#2A2F42;--radius:12px;--sidebar-w:270px;--shadow:0 4px 24px rgba(0,0,0,.3);--shadow-lg:0 12px 48px rgba(0,0,0,.5)}
+[data-theme="light"]{--bg:#F3F4F8;--bg2:#FFFFFF;--card:#FFFFFF;--card-h:#F8F9FC;--input:#F0F1F5;--accent:#C98A14;--accent-h:#A87510;--accent-l:rgba(201,138,20,.08);--accent-glow:rgba(201,138,20,.12);--t1:#111827;--t2:#6B7280;--t3:#9CA3AF;--border:#E5E7EB;--border-l:#D1D5DB;--shadow:0 4px 24px rgba(0,0,0,.06);--shadow-lg:0 12px 48px rgba(0,0,0,.1)}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--t1);min-height:100vh;overflow-x:hidden}
+h1,h2,h3,h4,h5,h6,.hd{font-family:'Space Grotesk',sans-serif}
+::-webkit-scrollbar{width:5px}::-webkit-scrollbar-track{background:transparent}::-webkit-scrollbar-thumb{background:var(--border-l);border-radius:3px}
+a{color:var(--accent);text-decoration:none}a:hover{color:var(--accent-h)}
+::selection{background:var(--accent);color:#000}
+
+/* ===== ANIMATIONS ===== */
+@keyframes fadeUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+@keyframes slideIn{from{opacity:0;transform:translateX(-10px)}to{opacity:1;transform:translateX(0)}}
+@keyframes pulse-glow{0%,100%{box-shadow:0 0 0 0 var(--accent-glow)}50%{box-shadow:0 0 0 8px transparent}}
+@keyframes shimmer{0%{background-position:200% 0}100%{background-position:-200% 0}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+@keyframes notif-in{from{transform:translateX(120%);opacity:0}to{transform:translateX(0);opacity:1}}
+@keyframes notif-out{to{transform:translateX(120%);opacity:0}}
+@keyframes counter{from{opacity:0;transform:scale(.8)}to{opacity:1;transform:scale(1)}}
+.fade-up{animation:fadeUp .4s ease both}
+.slide-in{animation:slideIn .3s ease both}
+
+/* ===== SIDEBAR ===== */
+.sidebar{position:fixed;left:0;top:0;bottom:0;width:var(--sidebar-w);background:var(--bg2);border-right:1px solid var(--border);z-index:1000;display:flex;flex-direction:column;transition:transform .3s cubic-bezier(.4,0,.2,1)}
+.sidebar-brand{padding:22px 20px 18px;border-bottom:1px solid var(--border)}
+.sidebar-brand .brand-row{display:flex;align-items:center;gap:12px}
+.sidebar-brand .logo{width:40px;height:40px;background:linear-gradient(135deg,var(--accent),#D97706);border-radius:10px;display:flex;align-items:center;justify-content:center;font-weight:800;color:#000;font-size:15px;font-family:'Space Grotesk';box-shadow:0 2px 12px rgba(232,160,25,.3)}
+.sidebar-brand h5{font-size:16px;font-weight:700;color:var(--t1);margin:0;letter-spacing:-.3px}
+.sidebar-brand small{font-size:10.5px;color:var(--t3);display:block;margin-top:1px;letter-spacing:.3px;text-transform:uppercase}
+.sidebar-nav{flex:1;padding:14px 10px;overflow-y:auto}
+.nav-sec{font-size:10px;text-transform:uppercase;letter-spacing:1.5px;color:var(--t3);padding:18px 14px 6px;font-weight:700}
+.nav-item{display:flex;align-items:center;gap:11px;padding:10px 14px;border-radius:9px;color:var(--t2);cursor:pointer;transition:all .2s;margin-bottom:1px;font-size:13.5px;font-weight:500;position:relative}
+.nav-item:hover{background:var(--card);color:var(--t1)}
+.nav-item.active{background:var(--accent-l);color:var(--accent);font-weight:600}
+.nav-item.active::before{content:'';position:absolute;left:0;top:50%;transform:translateY(-50%);width:3px;height:20px;background:var(--accent);border-radius:0 3px 3px 0}
+.nav-item i{width:18px;text-align:center;font-size:14px}
+.nav-item .badge-count{margin-left:auto;background:var(--danger);color:#fff;font-size:10px;font-weight:700;padding:2px 7px;border-radius:10px;min-width:20px;text-align:center}
+.sidebar-footer{padding:14px 12px;border-top:1px solid var(--border)}
+.sidebar-user{display:flex;align-items:center;gap:10px;padding:8px;border-radius:10px;cursor:pointer;transition:background .2s}
+.sidebar-user:hover{background:var(--card)}
+.sidebar-user .avatar{width:36px;height:36px;border-radius:9px;background:linear-gradient(135deg,var(--accent-l),rgba(6,182,212,.08));display:flex;align-items:center;justify-content:center;color:var(--accent);font-weight:700;font-size:13px;font-family:'Space Grotesk';border:1px solid var(--border)}
+.sidebar-user .info{flex:1;min-width:0}
+.sidebar-user .info .name{font-size:13px;font-weight:600;color:var(--t1);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sidebar-user .info .role{font-size:10.5px;color:var(--t3);text-transform:capitalize}
+
+/* ===== MAIN ===== */
+.main{margin-left:var(--sidebar-w);min-height:100vh;transition:margin .3s}
+.topbar{position:sticky;top:0;z-index:100;background:rgba(8,9,12,.8);backdrop-filter:blur(16px) saturate(180%);-webkit-backdrop-filter:blur(16px) saturate(180%);border-bottom:1px solid var(--border);padding:0 28px;height:60px;display:flex;align-items:center;justify-content:space-between}
+[data-theme="light"] .topbar{background:rgba(255,255,255,.85)}
+.topbar .left{display:flex;align-items:center;gap:14px}
+.topbar .page-title{font-size:16px;font-weight:700;letter-spacing:-.3px}
+.topbar .right{display:flex;align-items:center;gap:8px}
+.topbar-btn{width:38px;height:38px;border-radius:9px;border:1px solid var(--border);background:transparent;color:var(--t2);display:flex;align-items:center;justify-content:center;cursor:pointer;transition:all .2s;position:relative;font-size:15px}
+.topbar-btn:hover{background:var(--card);color:var(--t1);border-color:var(--border-l)}
+.topbar-btn .notif-dot{position:absolute;top:6px;right:6px;width:8px;height:8px;background:var(--danger);border-radius:50%;border:2px solid var(--bg2)}
+[data-theme="light"] .topbar-btn .notif-dot{border-color:#fff}
+.content{padding:28px}
+.mobile-toggle{display:none;background:none;border:none;color:var(--t1);font-size:18px;cursor:pointer}
+
+/* ===== CARDS ===== */
+.miq-card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:24px;transition:all .25s;position:relative;overflow:hidden}
+.miq-card:hover{border-color:var(--border-l)}
+.miq-card.card-glow::before{content:'';position:absolute;top:-1px;left:-1px;right:-1px;height:2px;background:linear-gradient(90deg,transparent,var(--accent),transparent);opacity:0;transition:opacity .3s}
+.miq-card.card-glow:hover::before{opacity:1}
+.stat-card{position:relative}
+.stat-card .stat-icon{width:46px;height:46px;border-radius:11px;display:flex;align-items:center;justify-content:center;font-size:18px}
+.stat-card .stat-value{font-family:'Space Grotesk';font-size:30px;font-weight:700;margin:10px 0 2px;animation:counter .5s ease}
+.stat-card .stat-label{font-size:12.5px;color:var(--t2);font-weight:500}
+.stat-card .stat-change{font-size:11px;font-weight:600;margin-top:4px;display:inline-flex;align-items:center;gap:3px;padding:2px 8px;border-radius:5px}
+
+/* ===== FORMS ===== */
+.form-control,.form-select{background:var(--input);border:1px solid var(--border);color:var(--t1);border-radius:9px;padding:10px 14px;font-size:13.5px;transition:all .2s;font-family:'DM Sans'}
+.form-control:focus,.form-select:focus{background:var(--input);border-color:var(--accent);color:var(--t1);box-shadow:0 0 0 3px var(--accent-l)}
+.form-control::placeholder{color:var(--t3)}
+.form-label{font-size:12px;font-weight:600;color:var(--t2);margin-bottom:5px;text-transform:uppercase;letter-spacing:.5px}
+.input-group-text{background:var(--bg2);border:1px solid var(--border);color:var(--t2);border-radius:9px 0 0 9px}
+.form-check-input:checked{background-color:var(--accent);border-color:var(--accent)}
+
+/* ===== BUTTONS ===== */
+.btn-accent{background:linear-gradient(135deg,var(--accent),#D97706);color:#000;font-weight:700;border:none;border-radius:9px;padding:10px 22px;font-size:13.5px;transition:all .25s;letter-spacing:-.2px;position:relative;overflow:hidden}
+.btn-accent::before{content:'';position:absolute;inset:0;background:linear-gradient(135deg,rgba(255,255,255,.15),transparent);opacity:0;transition:opacity .25s}
+.btn-accent:hover::before{opacity:1}
+.btn-accent:hover{color:#000;transform:translateY(-1px);box-shadow:0 4px 20px rgba(232,160,25,.35)}
+.btn-accent:active{transform:translateY(0)}
+.btn-outline-accent{background:transparent;color:var(--accent);border:1.5px solid var(--accent);border-radius:9px;padding:9px 20px;font-size:13.5px;font-weight:600;transition:all .2s}
+.btn-outline-accent:hover{background:var(--accent-l);color:var(--accent);border-color:var(--accent)}
+.btn-ghost{background:transparent;color:var(--t2);border:1px solid var(--border);border-radius:9px;padding:9px 18px;font-size:13.5px;font-weight:500;transition:all .2s}
+.btn-ghost:hover{background:var(--card);color:var(--t1);border-color:var(--border-l)}
+.btn-sm{padding:6px 14px;font-size:12.5px}
+.btn-danger-c{background:rgba(239,68,68,.08);color:var(--danger);border:1px solid rgba(239,68,68,.15);border-radius:9px;padding:6px 14px;font-size:12.5px;font-weight:600;transition:all .2s}
+.btn-danger-c:hover{background:rgba(239,68,68,.15);color:var(--danger)}
+.btn-success-c{background:rgba(34,197,94,.08);color:var(--success);border:1px solid rgba(34,197,94,.15);border-radius:9px;padding:6px 14px;font-size:12.5px;font-weight:600;transition:all .2s}
+.btn-success-c:hover{background:rgba(34,197,94,.15)}
+
+/* ===== BADGES ===== */
+.badge-s{padding:4px 11px;border-radius:7px;font-size:11.5px;font-weight:600;display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.bs-op{background:rgba(34,197,94,.1);color:var(--success)}
+.bs-ir{background:rgba(250,204,21,.1);color:var(--warning)}
+.bs-ui{background:rgba(6,182,212,.1);color:var(--info)}
+.bs-um{background:rgba(167,139,250,.1);color:var(--purple)}
+.bs-oos{background:rgba(239,68,68,.1);color:var(--danger)}
+.bs-ret{background:rgba(74,80,104,.15);color:var(--t3)}
+.bs-low{background:rgba(34,197,94,.08);color:var(--success)}
+.bs-med{background:rgba(6,182,212,.08);color:var(--info)}
+.bs-high{background:rgba(250,204,21,.08);color:var(--warning)}
+.bs-crit{background:rgba(239,68,68,.1);color:var(--danger);animation:pulse-glow 2s infinite}
+
+/* ===== TABLES ===== */
+.miq-tbl{width:100%;border-collapse:separate;border-spacing:0}
+.miq-tbl thead th{background:var(--bg2);color:var(--t3);font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.8px;padding:12px 16px;border-bottom:1px solid var(--border);white-space:nowrap;position:sticky;top:0}
+.miq-tbl tbody td{padding:13px 16px;border-bottom:1px solid var(--border);font-size:13.5px;vertical-align:middle}
+.miq-tbl tbody tr{transition:background .15s}
+.miq-tbl tbody tr:hover{background:var(--card-h)}
+.miq-tbl tbody tr:last-child td{border-bottom:none}
+.miq-tbl tbody tr.selected{background:var(--accent-l)}
+.tbl-wrap{overflow-x:auto;border:1px solid var(--border);border-radius:var(--radius);background:var(--card)}
+
+/* ===== TIMELINE ===== */
+.tl{position:relative;padding-left:30px}
+.tl::before{content:'';position:absolute;left:10px;top:6px;bottom:6px;width:2px;background:var(--border)}
+.tl-item{position:relative;padding-bottom:22px}
+.tl-item:last-child{padding-bottom:0}
+.tl-dot{position:absolute;left:-30px;top:4px;width:20px;height:20px;border-radius:50%;border:2px solid var(--border);background:var(--bg2);display:flex;align-items:center;justify-content:center}
+.tl-dot i{font-size:8px;color:var(--t3)}
+.tl-item.hl .tl-dot{border-color:var(--accent);background:var(--accent-l)}.tl-item.hl .tl-dot i{color:var(--accent)}
+.tl-item.ok .tl-dot{border-color:var(--success);background:rgba(34,197,94,.08)}.tl-item.ok .tl-dot i{color:var(--success)}
+.tl-item.err .tl-dot{border-color:var(--danger);background:rgba(239,68,68,.08)}.tl-item.err .tl-dot i{color:var(--danger)}
+.tl-body{background:var(--card);border:1px solid var(--border);border-radius:9px;padding:13px 16px}
+.tl-body .t{font-size:10.5px;color:var(--t3);margin-bottom:3px}
+.tl-body .a{font-size:12.5px;font-weight:600;color:var(--t1);margin-bottom:1px}
+.tl-body .d{font-size:12px;color:var(--t2);line-height:1.5}
+
+/* ===== AUTH ===== */
+.auth-wrap{min-height:100vh;display:flex;position:relative;overflow:hidden}
+.auth-left{flex:1;background:var(--bg2);display:flex;align-items:center;justify-content:center;padding:40px;position:relative}
+.auth-left::before{content:'';position:absolute;width:500px;height:500px;background:radial-gradient(circle,var(--accent-glow),transparent 70%);top:-100px;right:-100px;pointer-events:none}
+.auth-left::after{content:'';position:absolute;width:300px;height:300px;background:radial-gradient(circle,rgba(6,182,212,.06),transparent 70%);bottom:-50px;left:-50px;pointer-events:none}
+.auth-right{width:480px;background:var(--card);border-left:1px solid var(--border);display:flex;align-items:center;justify-content:center;padding:60px 48px;position:relative;overflow-y:auto}
+.auth-card{width:100%;max-width:400px}
+.auth-card .alogo{display:flex;align-items:center;gap:12px;margin-bottom:36px}
+.auth-card .alogo .l{width:42px;height:42px;background:linear-gradient(135deg,var(--accent),#D97706);border-radius:10px;display:flex;align-items:center;justify-content:center;font-weight:800;color:#000;font-size:16px;font-family:'Space Grotesk';box-shadow:0 2px 12px rgba(232,160,25,.3)}
+.auth-card h3{font-size:24px;font-weight:700;margin-bottom:4px;letter-spacing:-.5px}
+.auth-card .sub{color:var(--t3);font-size:14px;margin-bottom:28px}
+.auth-features{list-style:none;padding:0}
+.auth-features li{display:flex;align-items:center;gap:12px;padding:10px 0;font-size:14px;color:var(--t2)}
+.auth-features li i{color:var(--accent);width:18px;text-align:center}
+.auth-divider{display:flex;align-items:center;gap:14px;margin:22px 0;color:var(--t3);font-size:12px}
+.auth-divider::before,.auth-divider::after{content:'';flex:1;height:1px;background:var(--border)}
+
+/* ===== PUBLIC PAGE ===== */
+.pub-wrap{min-height:100vh;background:var(--bg)}
+.pub-header{background:var(--bg2);border-bottom:1px solid var(--border);padding:14px 24px;display:flex;align-items:center;justify-content:space-between}
+.pub-header .br{display:flex;align-items:center;gap:10px}
+.pub-header .br .l{width:32px;height:32px;background:linear-gradient(135deg,var(--accent),#D97706);border-radius:7px;display:flex;align-items:center;justify-content:center;font-weight:800;color:#000;font-size:13px;font-family:'Space Grotesk'}
+.pub-content{max-width:660px;margin:0 auto;padding:28px 20px}
+.pub-card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:28px;margin-bottom:20px}
+.pub-row{display:flex;justify-content:space-between;padding:11px 0;border-bottom:1px solid var(--border)}
+.pub-row:last-child{border-bottom:none}
+.pub-row .lb{color:var(--t3);font-size:13px}
+.pub-row .vl{font-weight:600;font-size:14px;text-align:right;max-width:60%}
+
+/* ===== QR LABEL ===== */
+.qr-label{background:#fff;color:#000;padding:32px;border-radius:4px;text-align:center;max-width:340px;margin:0 auto;font-family:'DM Sans',sans-serif}
+.qr-label .on{font-family:'Space Grotesk',sans-serif;font-size:13px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:#666;margin-bottom:6px}
+.qr-label .an{font-size:20px;font-weight:700;margin-bottom:4px;color:#111}
+.qr-label .ac{font-size:13px;color:#888;margin-bottom:2px;font-family:'Space Grotesk',sans-serif;letter-spacing:.5px}
+.qr-label .loc{font-size:12px;color:#999;margin-bottom:18px}
+.qr-label .qri{display:inline-block;padding:14px;border:2px solid #e5e7eb;border-radius:10px;margin-bottom:14px;background:#fafafa}
+.qr-label .st{font-size:11px;color:#aaa;font-style:italic}
+
+/* ===== AI TRIAGE ===== */
+.ai-box{background:linear-gradient(135deg,rgba(232,160,25,.05),rgba(6,182,212,.03));border:1px solid rgba(232,160,25,.18);border-radius:14px;padding:22px;margin-top:16px;position:relative}
+.ai-box .ai-tag{display:inline-flex;align-items:center;gap:6px;background:linear-gradient(135deg,var(--accent),#D97706);color:#000;font-size:10px;font-weight:800;padding:4px 11px;border-radius:6px;margin-bottom:14px;text-transform:uppercase;letter-spacing:.8px}
+.ai-box .af{margin-bottom:12px}
+.ai-box .af label{font-size:10px;color:var(--t3);text-transform:uppercase;letter-spacing:.6px;display:block;margin-bottom:3px;font-weight:700}
+.ai-box .af .v{font-size:13.5px;color:var(--t1);font-weight:500}
+
+/* ===== HEALTH SCORE ===== */
+.health-ring{position:relative;width:80px;height:80px}
+.health-ring svg{transform:rotate(-90deg)}
+.health-ring .score{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-family:'Space Grotesk';font-size:20px;font-weight:800}
+
+/* ===== CHART BARS ===== */
+.chart-bar{display:flex;align-items:flex-end;gap:6px;height:120px;padding-top:10px}
+.chart-bar .bar-col{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;height:100%;justify-content:flex-end}
+.chart-bar .bar{width:100%;border-radius:4px 4px 0 0;transition:height .5s ease;min-height:2px}
+.chart-bar .bar-label{font-size:10px;color:var(--t3);white-space:nowrap}
+
+/* ===== NOTIFICATION CENTER ===== */
+.notif-panel{position:fixed;top:0;right:0;bottom:0;width:380px;max-width:100vw;background:var(--bg2);border-left:1px solid var(--border);z-index:2000;transform:translateX(100%);transition:transform .3s cubic-bezier(.4,0,.2,1);display:flex;flex-direction:column}
+.notif-panel.open{transform:translateX(0)}
+.notif-panel .np-header{padding:20px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center}
+.notif-panel .np-body{flex:1;overflow-y:auto;padding:12px}
+.notif-item{display:flex;gap:12px;padding:14px;border-radius:10px;cursor:pointer;transition:background .15s;border:1px solid transparent;margin-bottom:4px}
+.notif-item:hover{background:var(--card);border-color:var(--border)}
+.notif-item.unread{background:var(--accent-l);border-color:rgba(232,160,25,.1)}
+.notif-item .ni-icon{width:36px;height:36px;border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:14px;flex-shrink:0}
+.notif-item .ni-body{flex:1;min-width:0}
+.notif-item .ni-body .ni-title{font-size:13px;font-weight:600;color:var(--t1);margin-bottom:2px}
+.notif-item .ni-body .ni-desc{font-size:12px;color:var(--t2);line-height:1.4}
+.notif-item .ni-body .ni-time{font-size:10.5px;color:var(--t3);margin-top:3px}
+.notif-overlay{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:1999;opacity:0;pointer-events:none;transition:opacity .3s}
+.notif-overlay.show{opacity:1;pointer-events:all}
+
+/* ===== KEYBOARD SHORTCUT HINT ===== */
+.kbd{display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:22px;padding:0 6px;background:var(--bg2);border:1px solid var(--border);border-radius:5px;font-size:10px;font-weight:700;color:var(--t3);font-family:'Space Grotesk'}
+
+/* ===== TOAST ===== */
+.toast-wrap{position:fixed;top:20px;right:20px;z-index:9999;display:flex;flex-direction:column;gap:8px}
+.miq-toast{background:var(--card);border:1px solid var(--border);border-radius:11px;padding:14px 18px;display:flex;align-items:center;gap:12px;min-width:320px;max-width:420px;box-shadow:var(--shadow-lg);animation:notif-in .35s ease}
+.miq-toast.success{border-left:3px solid var(--success)}
+.miq-toast.error{border-left:3px solid var(--danger)}
+.miq-toast.info{border-left:3px solid var(--info)}
+.miq-toast .mt-icon{width:32px;height:32px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:14px;flex-shrink:0}
+.miq-toast .mt-body{flex:1}.miq-toast .mt-body .mt-title{font-size:13px;font-weight:600;margin-bottom:1px}.miq-toast .mt-body .mt-msg{font-size:12px;color:var(--t2)}
+
+/* ===== MODAL ===== */
+.modal-content{background:var(--card);border:1px solid var(--border);border-radius:16px;color:var(--t1);box-shadow:var(--shadow-lg)}
+.modal-header{border-bottom:1px solid var(--border);padding:22px 26px}
+.modal-header .modal-title{font-family:'Space Grotesk';font-size:18px;font-weight:700}
+.modal-body{padding:26px}
+.modal-footer{border-top:1px solid var(--border);padding:16px 26px}
+.btn-close{filter:invert(1) brightness(.6)}
+[data-theme="light"] .btn-close{filter:none}
+
+/* ===== DEMO BANNER ===== */
+.demo-banner{background:linear-gradient(90deg,rgba(232,160,25,.1),rgba(6,182,212,.06));border-bottom:1px solid rgba(232,160,25,.15);padding:9px 24px;font-size:12.5px;color:var(--accent);display:flex;align-items:center;gap:8px;font-weight:500}
+
+/* ===== MISC ===== */
+.search-box{position:relative}.search-box input{padding-left:40px}.search-box i{position:absolute;left:14px;top:50%;transform:translateY(-50%);color:var(--t3);font-size:14px}
+.empty-st{text-align:center;padding:60px 20px;color:var(--t3)}
+.empty-st i{font-size:48px;margin-bottom:16px;opacity:.2;display:block}
+.empty-st h4{color:var(--t2);margin-bottom:6px;font-size:17px;font-weight:600}
+.empty-st p{font-size:13.5px;max-width:340px;margin:0 auto;line-height:1.6}
+.chip{display:inline-flex;align-items:center;gap:5px;padding:5px 13px;border-radius:20px;font-size:12.5px;font-weight:500;cursor:pointer;transition:all .2s;border:1px solid var(--border);color:var(--t2);background:transparent}
+.chip:hover,.chip.on{background:var(--accent-l);border-color:rgba(232,160,25,.3);color:var(--accent)}
+.glow-line{height:1px;background:linear-gradient(90deg,transparent,var(--border-l),transparent);margin:20px 0}
+.skeleton{background:linear-gradient(90deg,var(--card) 25%,var(--card-h) 50%,var(--card) 75%);background-size:200% 100%;animation:shimmer 1.5s infinite;border-radius:6px}
+.cost-highlight{font-family:'Space Grotesk';font-weight:700;color:var(--accent)}
+.dropdown-menu{background:var(--card);border:1px solid var(--border);border-radius:10px;box-shadow:var(--shadow-lg);padding:6px}
+.dropdown-item{color:var(--t2);border-radius:7px;padding:8px 14px;font-size:13px;transition:all .15s}
+.dropdown-item:hover{background:var(--accent-l);color:var(--accent)}
+.progress-mini{height:4px;border-radius:2px;background:var(--border);overflow:hidden}
+.progress-mini .bar{height:100%;border-radius:2px;transition:width .5s ease}
+@media print{.sidebar,.topbar,.no-print{display:none!important}.main{margin-left:0!important}.content{padding:0!important}}
+
+/* ===== RESPONSIVE ===== */
+@media(max-width:991px){
+  .sidebar{transform:translateX(-100%)}.sidebar.open{transform:translateX(0)}
+  .main{margin-left:0}.mobile-toggle{display:block}.content{padding:20px 16px}.topbar{padding:0 16px}
+  .sidebar-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:999}.sidebar-overlay.show{display:block}
+  .auth-right{width:100%;border-left:none;border-top:1px solid var(--border)}.auth-left{display:none}
+}
+@media(max-width:576px){
+  .auth-right{padding:36px 24px}.stat-card .stat-value{font-size:24px}.pub-content{padding:20px 16px}
+  .miq-tbl thead th,.miq-tbl tbody td{padding:10px 12px;font-size:12.5px}
+  .notif-panel{width:100%}
+}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div class="toast-wrap" id="toasts"></div>
+<div id="modal-c"></div>
+<div class="sidebar-overlay" id="sbOverlay" onclick="toggleSB()"></div>
+<div class="notif-overlay" id="notifOverlay" onclick="toggleNotif()"></div>
+<div class="notif-panel" id="notifPanel">
+  <div class="np-header"><h6 class="hd mb-0" style="font-size:15px;font-weight:700">Notifications</h6><div class="d-flex gap-2"><button class="btn-ghost btn-sm" onclick="clearNotifs()">Clear All</button><button class="topbar-btn" onclick="toggleNotif()" style="width:32px;height:32px;font-size:13px"><i class="fas fa-times"></i></button></div></div>
+  <div class="np-body" id="notifBody"></div>
+</div>
+
+<script>
+// =============================================
+// FIREBASE CONFIG — Replace with your values
+// =============================================
+const firebaseConfig={apiKey:"YOUR_API_KEY",authDomain:"YOUR_PROJECT.firebaseapp.com",projectId:"YOUR_PROJECT_ID",storageBucket:"YOUR_PROJECT.appspot.com",messagingSenderId:"YOUR_SENDER_ID",appId:"YOUR_APP_ID"};
+const isFBReady=firebaseConfig.apiKey!=="YOUR_API_KEY";
+let db=null,auth=null;
+if(isFBReady){firebase.initializeApp(firebaseConfig);auth=firebase.auth();db=firebase.firestore();}
+
+// =============================================
+// APP STATE
+// =============================================
+const S={
+  user:null,page:'',assets:[],issues:[],history:[],notifs:[],selectedAssets:new Set(),
+  filters:{search:'',status:'',category:'',priority:'',location:''},
+  theme:localStorage.getItem('miq_theme')||'dark',
+  costData:{totalSpent:0,thisMonth:0,byCategory:{}}
+};
+document.documentElement.setAttribute('data-theme',S.theme);
+
+// =============================================
+// DATA LAYER
+// =============================================
+const DB={
+  async init(){
+    if(isFBReady){
+      auth.onAuthStateChanged(async u=>{
+        if(u){const d=await db.collection('users').doc(u.uid).get();S.user=d.exists?{uid:u.uid,...d.data()}:{uid:u.uid,displayName:u.displayName||'User',email:u.email,role:'technician',orgName:'My Org'};await this._load();}
+        else S.user=null;render();});
+    }else{const sv=localStorage.getItem('miq_user');if(sv)S.user=JSON.parse(sv);await this._load();render();}
+  },
+  async _load(){
+    const lk=(k)=>isFBReady?null:JSON.parse(localStorage.getItem('miq_'+k)||'[]');
+    if(isFBReady&&S.user){
+      try{
+        const a=await db.collection('assets').where('orgName','==',S.user.orgName).get();S.assets=a.docs.map(d=>({id:d.id,...d.data()}));
+        const i=await db.collection('issues').where('orgName','==',S.user.orgName).get();S.issues=i.docs.map(d=>({id:d.id,...d.data()}));
+        const h=await db.collection('history').where('orgName','==',S.user.orgName).orderBy('timestamp','desc').get();S.history=h.docs.map(d=>({id:d.id,...d.data()}));
+      }catch(e){console.error(e);}
+    }else{S.assets=lk('assets');S.issues=lk('issues');S.history=lk('history');}
+    this._calcCosts();this._genNotifs();
+  },
+  _calcCosts(){
+    let total=0,month=0;const byCat={};
+    S.issues.filter(i=>i.status==='Resolved'&&i.totalCost).forEach(i=>{
+      total+=i.totalCost;
+      if(i.resolvedAt&&new Date(i.resolvedAt).getMonth()===new Date().getMonth()&&new Date(i.resolvedAt).getFullYear()===new Date().getFullYear())month+=i.totalCost;
+      const a=S.assets.find(x=>x.id===i.assetId);
+      const cat=a?a.category:'Other';byCat[cat]=(byCat[cat]||0)+i.totalCost;
+    });
+    S.costData={totalSpent:total,thisMonth:month,byCategory:byCat};
+  },
+  _genNotifs(){
+    S.notifs=[];
+    const now=Date.now();
+    S.assets.filter(a=>a.nextServiceDate&&new Date(a.nextServiceDate)<=new Date(now+7*86400000)&&a.status!=='Retired').forEach(a=>{
+      const due=new Date(a.nextServiceDate);const isPast=due<new Date();const isSoon=!isPast&&due<=new Date(now+3*86400000);
+      S.notifs.push({id:'ns_'+a.id,type:'warning',icon:'fa-tools',color:'var(--warning)',title:'Service Due',desc:`${a.name} — ${isPast?'Overdue!':isSoon?'Due soon':'Due this week'} (${formatDate(a.nextServiceDate)})`,time:a.nextServiceDate,read:false,route:'/assets/'+a.id});
+    });
+    S.issues.filter(i=>i.status==='Reported').forEach(i=>{const a=S.assets.find(x=>x.id===i.assetId);S.notifs.push({id:'ni_'+i.id,type:'danger',icon:'fa-exclamation-circle',color:'var(--danger)',title:'Unassigned Issue',desc:`${i.title}${a?' — '+a.name:''}`,time:i.createdAt,read:false,route:'/issues/'+i.id});});
+    S.issues.filter(i=>i.status==='Resolved'&&i.resolvedAt&&now-i.resolvedAt>3*86400000).forEach(i=>{S.notifs.push({id:'nc_'+i.id,type:'info',icon:'fa-check-circle',color:'var(--info)',title:'Ready to Close',desc:`${i.issueNumber} resolved but not closed`,time:i.resolvedAt,read:false,route:'/issues/'+i.id});});
+    S.notifs.sort((a,b)=>b.time-a.time);
+  },
+  async save(col,data,id){
+    if(isFBReady){if(id){await db.collection(col).doc(id).set(data,{merge:true});return id;}const r=await db.collection(col).add(data);return r.id;}
+    else{if(id){const arr=JSON.parse(localStorage.getItem('miq_'+col)||'[]');const idx=arr.findIndex(x=>x.id===id);if(idx>=0){arr[idx]={...arr[idx],...data};localStorage.setItem('miq_'+col,JSON.stringify(arr));}return id;}
+    const arr=JSON.parse(localStorage.getItem('miq_'+col)||'[]');const nid=col.substring(0,3)+'_'+Date.now()+'_'+Math.random().toString(36).substr(2,5);arr.push({id:nid,...data});localStorage.setItem('miq_'+col,JSON.stringify(arr));return nid;}
+  },
+  async remove(col,id){
+    if(isFBReady)await db.collection(col).doc(id).delete();
+    else{const arr=JSON.parse(localStorage.getItem('miq_'+col)||'[]').filter(x=>x.id!==id);localStorage.setItem('miq_'+col,JSON.stringify(arr));}
+  },
+  async saveUser(u){if(isFBReady&&u.uid)await db.collection('users').doc(u.uid).set(u,{merge:true});else{localStorage.setItem('miq_user',JSON.stringify(u));S.user=u;}}
+};
+
+// =============================================
+// SEED DEMO DATA
+// =============================================
+function seedData(){
+  if(localStorage.getItem('miq_sd'))return;
+  const org='SMIT Campus',n=Date.now(),d=86400000;
+  const assets=[
+    {id:'a1',code:'AST-001',name:'Classroom Projector 01',category:'IT/AV',location:'Block A - Room 101',condition:'Fair',status:'Operational',model:'Epson EB-X51',manufacturer:'Epson',installDate:'2023-03-15',lastServiceDate:'2024-06-10',nextServiceDate:'2025-07-10',assignedTechnician:'',notes:'HDMI port slightly loose',orgName:org,createdBy:'admin',createdAt:n-60*d,updatedAt:n},
+    {id:'a2',code:'AST-002',name:'AC Unit - Lab 203',category:'HVAC',location:'Block B - Lab 203',condition:'Good',status:'Operational',model:'Gree 1.5 Ton Inverter',manufacturer:'Gree',installDate:'2022-08-20',lastServiceDate:'2024-05-15',nextServiceDate:'2025-07-15',assignedTechnician:'',notes:'',orgName:org,createdBy:'admin',createdAt:n-55*d,updatedAt:n},
+    {id:'a3',code:'AST-003',name:'Main Entrance Door',category:'Furniture/Fixtures',location:'Ground Floor - Main Entrance',condition:'Poor',status:'Issue Reported',model:'Steel Swing Door',manufacturer:'Local',installDate:'2020-01-10',lastServiceDate:'2024-01-20',nextServiceDate:'2024-07-20',assignedTechnician:'',notes:'Hinge needs replacement',orgName:org,createdBy:'admin',createdAt:n-50*d,updatedAt:n},
+    {id:'a4',code:'AST-004',name:'Water Dispenser - Staff Room',category:'Plumbing',location:'Block A - Staff Room',condition:'Good',status:'Operational',model:'Nestle Pure Life',manufacturer:'Nestle',installDate:'2023-06-01',lastServiceDate:'2024-04-10',nextServiceDate:'2025-04-10',assignedTechnician:'',notes:'',orgName:org,createdBy:'admin',createdAt:n-40*d,updatedAt:n},
+    {id:'a5',code:'AST-005',name:'Generator - Backup Power',category:'Electrical',location:'Ground Floor - Power Room',condition:'Good',status:'Operational',model:'Caterpillar C15',manufacturer:'Caterpillar',installDate:'2021-11-05',lastServiceDate:'2024-07-01',nextServiceDate:'2025-01-01',assignedTechnician:'',notes:'Last oil change done',orgName:org,createdBy:'admin',createdAt:n-30*d,updatedAt:n},
+    {id:'a6',code:'AST-006',name:'Fire Extinguisher - Corridor B2',category:'Safety',location:'Block B - Floor 2 Corridor',condition:'Good',status:'Operational',model:'ABC Dry Powder 9kg',manufacturer:'Safex',installDate:'2023-01-15',lastServiceDate:'2024-06-01',nextServiceDate:'2025-06-01',assignedTechnician:'',notes:'',orgName:org,createdBy:'admin',createdAt:n-20*d,updatedAt:n},
+    {id:'a7',code:'AST-007',name:'Computer Lab Printer',category:'IT/AV',location:'Block C - Lab 301',condition:'Fair',status:'Under Maintenance',model:'HP LaserJet Pro M404',manufacturer:'HP',installDate:'2022-05-10',lastServiceDate:'2024-08-15',nextServiceDate:'2025-02-15',assignedTechnician:'Ali Technician',notes:'Fuser assembly issue',orgName:org,createdBy:'admin',createdAt:n-15*d,updatedAt:n},
+    {id:'a8',code:'AST-008',name:'Elevator - Block A',category:'Mechanical',location:'Block A - Central Shaft',condition:'Good',status:'Operational',model:'Otis Gen2',manufacturer:'Otis',installDate:'2019-09-01',lastServiceDate:'2024-09-01',nextServiceDate:'2025-03-01',assignedTechnician:'',notes:'Annual maintenance contract active',orgName:org,createdBy:'admin',createdAt:n-10*d,updatedAt:n},
+  ];
+  const issues=[
+    {id:'i1',issueNumber:'ISS-20250615-001',assetId:'a3',title:'Door hinge broken - difficult to close',description:'The main entrance door hinge is damaged. Door does not close properly and makes loud noise when opened or closed.',category:'Furniture/Fixtures',priority:'High',status:'Reported',reporterName:'Ahmed Khan',reporterEmail:'ahmed@student.smit.pk',reporterPhone:'03001234567',assignedTo:'',aiSuggested:false,orgName:org,createdAt:n-2*d,updatedAt:n,resolvedAt:null,closedAt:null},
+    {id:'i2',issueNumber:'ISS-20250610-001',assetId:'a7',title:'Printer paper jam and fuser error',description:'HP LaserJet Pro showing fuser error code. Paper jams frequently from tray 2. Fuser assembly may need replacement.',category:'IT/AV',priority:'High',status:'Maintenance In Progress',reporterName:'Sara Ali',reporterEmail:'sara@smit.pk',reporterPhone:'',assignedTo:'Ali Technician',aiSuggested:true,possibleCauses:['Worn fuser film','Damaged pickup roller','Debris in paper path'],initialChecks:['Power cycle the printer','Check for stuck paper','Inspect fuser area'],orgName:org,createdAt:n-5*d,updatedAt:n,resolvedAt:null,closedAt:null},
+    {id:'i3',issueNumber:'ISS-20250501-001',assetId:'a1',title:'Projector lamp dim and flickering',description:'The projector lamp has become very dim and occasionally flickers during use. Image quality is significantly degraded.',category:'IT/AV',priority:'Medium',status:'Resolved',reporterName:'Usman Tariq',reporterEmail:'usman@smit.pk',reporterPhone:'',assignedTo:'Ali Technician',aiSuggested:true,possibleCauses:['Lamp end of life','Ballast failure','Power supply issue'],initialChecks:['Check lamp hours','Test with different power outlet'],maintenanceNotes:'Replaced projector lamp (ELPLP89). Cleaned air filters and lens. Lamp hours counter reset. Image quality restored to optimal.',workPerformed:'Replaced lamp and cleaned filters',partsReplaced:'ELPLP89 Projector Lamp',partsCost:8500,laborCost:500,totalCost:9000,finalCondition:'Good',resolvedAt:n-15*d,closedAt:null,orgName:org,createdAt:n-30*d,updatedAt:n-15*d},
+  ];
+  const history=[
+    {id:'h1',assetId:'a1',issueId:null,actorName:'System',action:'Asset Registered',details:'Classroom Projector 01 registered with code AST-001',timestamp:n-60*d,orgName:org},
+    {id:'h2',assetId:'a1',issueId:'i3',actorName:'Usman Tariq',action:'Issue Reported',details:'Projector lamp dim and flickering (ISS-20250501-001)',timestamp:n-30*d,orgName:org},
+    {id:'h3',assetId:'a1',issueId:'i3',actorName:'Admin',action:'Issue Assigned',details:'Assigned to Ali Technician',timestamp:n-29*d,orgName:org},
+    {id:'h4',assetId:'a1',issueId:'i3',actorName:'Ali Technician',action:'Maintenance Completed',details:'Replaced lamp (ELPLP89) and cleaned filters. Cost: Rs.9,000',timestamp:n-15*d,orgName:org},
+    {id:'h5',assetId:'a1',issueId:'i3',actorName:'Ali Technician',action:'Issue Resolved',details:'ISS-20250501-001 — Projector lamp dim and flickering',timestamp:n-15*d,orgName:org},
+    {id:'h6',assetId:'a3',issueId:'i1',actorName:'Ahmed Khan',action:'Issue Reported',details:'Door hinge broken (ISS-20250615-001)',timestamp:n-2*d,orgName:org},
+    {id:'h7',assetId:'a7',issueId:'i2',actorName:'Sara Ali',action:'Issue Reported',details:'Printer paper jam and fuser error (ISS-20250610-001)',timestamp:n-5*d,orgName:org},
+    {id:'h8',assetId:'a7',issueId:'i2',actorName:'Admin',action:'Issue Assigned',details:'Assigned to Ali Technician',timestamp:n-4*d,orgName:org},
+    {id:'h9',assetId:'a7',issueId:'i2',actorName:'Ali Technician',action:'Status: Assigned → Maintenance In Progress',details:'ISS-20250610-001',timestamp:n-3*d,orgName:org},
+  ];
+  localStorage.setItem('miq_assets',JSON.stringify(assets));
+  localStorage.setItem('miq_issues',JSON.stringify(issues));
+  localStorage.setItem('miq_history',JSON.stringify(history));
+  localStorage.setItem('miq_sd','1');
+}
+
+// =============================================
+// UTILITIES
+// =============================================
+function genCode(){const m=S.assets.reduce((m,a)=>{const v=parseInt(a.code.replace(/\D/g,''));return v>m?v:m;},0);return'AST-'+String(m+1).padStart(3,'0');}
+function genIssueNum(){const d=new Date(),ds=d.getFullYear()+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0');const t=S.issues.filter(i=>i.issueNumber&&i.issueNumber.includes(ds));return`ISS-${ds}-${String(t.length+1).padStart(3,'0')}`;}
+function formatDate(ts){if(!ts)return'—';return new Date(ts).toLocaleDateString('en-PK',{day:'2-digit',month:'short',year:'numeric'});}
+function formatDateTime(ts){if(!ts)return'—';const d=new Date(ts);return d.toLocaleDateString('en-PK',{day:'2-digit',month:'short',year:'numeric'})+' '+d.toLocaleTimeString('en-PK',{hour:'2-digit',minute:'2-digit'});}
+function timeAgo(ts){if(!ts)return'';const s=Math.floor((Date.now()-ts)/1000);if(s<60)return'Just now';if(s<3600)return Math.floor(s/60)+'m ago';if(s<86400)return Math.floor(s/3600)+'h ago';if(s<604800)return Math.floor(s/86400)+'d ago';return formatDate(ts);}
+function sb(st){const m={'Operational':'bs-op','Issue Reported':'bs-ir','Under Inspection':'bs-ui','Under Maintenance':'bs-um','Out of Service':'bs-oos','Retired':'bs-ret','Reported':'bs-ir','Assigned':'bs-ui','Inspection Started':'bs-ui','Maintenance In Progress':'bs-um','Waiting for Parts':'bs-um','Resolved':'bs-op','Closed':'bs-ret','Reopened':'bs-ir'};return`<span class="badge-s ${m[st]||'bs-ir'}">${st}</span>`;}
+function pb(p){const m={Low:'bs-low',Medium:'bs-med',High:'bs-high',Critical:'bs-crit'};return`<span class="badge-s ${m[p]||''}">${p}</span>`;}
+function catIcon(c){return{HVAC:'fa-snowflake',Electrical:'fa-bolt',Plumbing:'fa-faucet','IT/AV':'fa-tv',Mechanical:'fa-cog','Furniture/Fixtures':'fa-chair',Structural:'fa-building',Safety:'fa-shield-alt',Housekeeping:'fa-broom',Other:'fa-cube'}[c]||'fa-cube';}
+function toast(msg,type='info'){const ic={success:'fa-check-circle',error:'fa-times-circle',info:'fa-info-circle'};const cl={success:'var(--success)',error:'var(--danger)',info:'var(--info)'};const ti={success:'Success',error:'Error',info:'Info'};const el=document.createElement('div');el.className=`miq-toast ${type}`;el.innerHTML=`<div class="mt-icon" style="background:${cl[type]}15;color:${cl[type]}"><i class="fas ${ic[type]}"></i></div><div class="mt-body"><div class="mt-title">${ti[type]}</div><div class="mt-msg">${msg}</div></div>`;document.getElementById('toasts').appendChild(el);setTimeout(()=>{el.style.animation='notif-out .3s ease forwards';setTimeout(()=>el.remove(),300);},4000);}
+function showModal(title,body,footer=''){document.getElementById('modal-c').innerHTML=`<div class="modal fade show d-block" tabindex="-1" style="background:rgba(0,0,0,.6)"><div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable"><div class="modal-content"><div class="modal-header"><h5 class="modal-title">${title}</h5><button type="button" class="btn-close" onclick="closeModal()"></button></div><div class="modal-body">${body}</div>${footer?`<div class="modal-footer">${footer}</div>`:''}</div></div></div>`;}
+function closeModal(){document.getElementById('modal-c').innerHTML='';}
+function toggleSB(){document.querySelector('.sidebar').classList.toggle('open');document.getElementById('sbOverlay').classList.toggle('show');}
+function toggleNotif(){document.getElementById('notifPanel').classList.toggle('open');document.getElementById('notifOverlay').classList.toggle('show');renderNotifs();}
+function clearNotifs(){S.notifs.forEach(n=>n.read=true);renderNotifs();}
+function renderNotifs(){const b=document.getElementById('notifBody');if(!S.notifs.length){b.innerHTML='<div class="empty-st" style="padding:40px 20px"><i class="fas fa-bell-slash"></i><p>No notifications</p></div>';return;}
+b.innerHTML=S.notifs.map(n=>`<div class="notif-item ${n.read?'':'unread'}" onclick="${n.route?`navigate('${n.route}');toggleNotif()`:''}"><div class="ni-icon" style="background:${n.color}12;color:${n.color}"><i class="fas ${n.icon}"></i></div><div class="ni-body"><div class="ni-title">${n.title}</div><div class="ni-desc">${n.desc}</div><div class="ni-time">${timeAgo(n.time)}</div></div></div>`).join('');}
+function toggleTheme(){S.theme=S.theme==='dark'?'light':'dark';document.documentElement.setAttribute('data-theme',S.theme);localStorage.setItem('miq_theme',S.theme);render();}
+function getA(id){return S.assets.find(a=>a.id===id);}
+function getI(id){return S.issues.find(i=>i.id===id);}
+function getAH(id){return S.history.filter(h=>h.assetId===id).sort((a,b)=>b.timestamp-a.timestamp);}
+function isPub(){return getRoute().startsWith('/public/');}
+function healthScore(assetId){const a=getA(assetId);if(!a)return 0;let score=100;const ai=S.issues.filter(i=>i.assetId===assetId);if(a.condition==='Poor')score-=25;else if(a.condition==='Fair')score-=10;if(a.status!=='Operational')score-=15;ai.forEach(i=>{if(i.priority==='Critical')score-=12;else if(i.priority==='High')score-=7;else if(i.priority==='Medium')score-=3;});if(a.nextServiceDate&&new Date(a.nextServiceDate)<new Date())score-=10;return Math.max(0,Math.min(100,score));}
+function healthColor(s){if(s>=80)return'var(--success)';if(s>=60)return'var(--warning)';if(s>=40)return'var(--info)';return'var(--danger)';}
+function healthLabel(s){if(s>=80)return'Excellent';if(s>=60)return'Good';if(s>=40)return'Fair';return'Poor';}
+function healthRingSVG(score,size,color){const r=(size-8)/2;const c=2*Math.PI*r;const offset=c-(score/100)*c;return`<svg width="${size}" height="${size}"><circle cx="${size/2}" cy="${size/2}" r="${r}" fill="none" stroke="var(--border)" stroke-width="4"/><circle cx="${size/2}" cy="${size/2}" r="${r}" fill="none" stroke="${color}" stroke-width="4" stroke-linecap="round" stroke-dasharray="${c}" stroke-dashoffset="${offset}" style="transition:stroke-dashoffset 1s ease"/></svg>`;}
+
+// =============================================
+// ROUTER
+// =============================================
+function navigate(p){window.location.hash=p;}
+function getRoute(){return window.location.hash.slice(1)||'/login';}
+function parseRoute(h){const p=h.split('/').filter(Boolean);const r={page:p[0]||'login',params:{}};if(p[0]==='assets'&&p[1]==='new')r.page='assetNew';else if(p[0]==='assets'&&p[1]&&p[2]==='edit'){r.page='assetEdit';r.params.id=p[1];}else if(p[0]==='assets'&&p[1]){r.page='assetDetail';r.params.id=p[1];}else if(p[0]==='issues'&&p[1]){r.page='issueDetail';r.params.id=p[1];}else if(p[0]==='public'&&p[1]){r.page='publicAsset';r.params.id=p[1];}return r;}
+
+// =============================================
+// AI ENGINE
+// =============================================
+function aiTriage(complaint,ctx){
+  const c=complaint.toLowerCase();let priority='Medium',category='General';
+  if(/\b(critical|urgent|emergency|fire|smoke|gas leak|exposed|shock|hazard|unsafe|immediate|sparking|burning)\b/i.test(c))priority='Critical';
+  else if(/\b(leaking|water|flood|broken|not working|completely|no power|dead|won't|doesn't|failed)\b/i.test(c))priority='High';
+  else if(/\b(slow|minor|slight|occasional|sometimes|faint|small)\b/i.test(c))priority='Low';
+  const rules=[
+    {kw:['ac','air condition','cooling','heating','temperature','thermostat','ventilation','compressor','fan coil'],cat:'HVAC'},
+    {kw:['electrical','power','switch','socket','outlet','fuse','breaker','wiring','spark','shock','voltage','mcb','trip'],cat:'Electrical'},
+    {kw:['water','leak','pipe','drain','faucet','tap','toilet','sink','plumb','sewage','clog','flush','tank','dispenser'],cat:'Plumbing'},
+    {kw:['projector','display','screen','monitor','hdmi','cable','computer','laptop','printer','scanner','network','wifi','internet','speaker','microphone','audio','video','smart board'],cat:'IT/AV'},
+    {kw:['door','window','lock','hinge','handle','chair','desk','table','furniture','shelf','cabinet','board','whiteboard'],cat:'Furniture/Fixtures'},
+    {kw:['noise','grinding','vibration','squeak','rattle','motor','bearing','belt','pump','mechanical','elevator','lift'],cat:'Mechanical'},
+    {kw:['crack','wall','ceiling','floor','tile','paint','plaster','concrete','roof','structural','seepage'],cat:'Structural'},
+    {kw:['fire','smoke','alarm','extinguisher','safety','hazard','emergency exit','first aid','cctv','surveillance'],cat:'Safety'},
+    {kw:['clean','dust','dirt','stain','pest','insect','rodent','hygiene','sanitary','waste','garbage'],cat:'Housekeeping'},
+  ];
+  for(const r of rules){if(r.kw.some(k=>c.includes(k))){category=r.cat;break;}}
+  const titleMap={
+    'HVAC':['Water leakage and reduced cooling','AC not cooling properly','Unusual noise from AC unit','AC remote not responding','Heating system malfunction'],
+    'Electrical':['Power outage in area','Switch/socket not working','Sparking observed at outlet','MCB tripping repeatedly','Flickering lights'],
+    'Plumbing':['Water leakage reported','Drain blockage','Faucet not working','Toilet flush malfunction','Pipe burst'],
+    'IT/AV':['Display not working','HDMI connectivity issue','Network connectivity problem','Printer paper jam','Speaker not producing sound'],
+    'Furniture/Fixtures':['Door hinge damaged','Furniture repair needed','Lock malfunction','Window glass cracked','Desk/table wobbly'],
+    'Mechanical':['Unusual noise from equipment','Vibration issue detected','Motor malfunction','Bearing replacement needed','Elevator door malfunction'],
+    'Structural':['Wall crack observed','Ceiling water seepage','Floor tile damage','Paint peeling','Roof leakage'],
+    'Safety':['Fire alarm triggered','Fire extinguisher expired','Emergency exit blocked','Safety hazard reported','CCTV camera offline'],
+    'Housekeeping':['Cleaning required','Pest infestation reported','Waste disposal issue','Hygiene concern','Stain removal needed'],
+  };
+  let title=complaint.trim().substring(0,80);
+  const titles=titleMap[category]||[];
+  if(titles){let best=titles[0],bs=0;for(const t of titles){let sc=0;for(const w of t.toLowerCase().split(' '))if(c.includes(w))sc++;if(sc>bs){bs=sc;best=t;}}if(bs>0)title=best;}
+  const causesMap={
+    'HVAC':['Blocked or dirty air filter','Refrigerant leak','Frozen evaporator coil','Blocked condensate drain pipe','Faulty compressor or thermostat'],
+    'Electrical':['Loose wiring connection','Overloaded circuit','Faulty switch or socket','Damaged insulation','Tripped breaker due to short circuit'],
+    'Plumbing':['Worn out seal or gasket','Pipe corrosion or crack','Clogged drain due to debris','High water pressure','Loose pipe joint'],
+    'IT/AV':['Loose or damaged cable connection','Outdated or corrupted driver','Hardware component failure','Incorrect input source selected','Network configuration issue'],
+    'Furniture/Fixtures':['Worn out hinge or bearing','Loose screws or bolts','Material fatigue or rot','Improper installation','Heavy usage wear'],
+    'Mechanical':['Worn out bearing','Loose or broken belt','Lubrication failure','Misaligned components','Foreign object obstruction'],
+    'Structural':['Water seepage from above','Structural settlement','Temperature expansion/contraction','Poor construction quality','Impact damage'],
+    'Safety':['Expired equipment','Power failure to safety system','Physical obstruction','Sensor malfunction','Battery depleted'],
+    'Housekeeping':['Regular wear and accumulation','Lack of scheduled cleaning','Structural gaps allowing pests','Improper waste management','Spill or accident'],
+  };
+  const checksMap={
+    'HVAC':['Turn off the unit if water is near electrical wiring','Check and clean or replace the air filter','Inspect the drainage pipe for blockages','Verify thermostat settings are correct','Check for ice formation on the coil'],
+    'Electrical':['Do NOT touch exposed wires — turn off the breaker immediately','Check if the MCB has tripped','Test with another device to isolate the issue','Look for visible damage or burn marks','Contact a qualified electrician for inspection'],
+    'Plumbing':['Shut off the nearest water valve if leak is active','Place a container to collect leaking water','Check for visible pipe damage or loose joints','Avoid using the affected fixture','Inspect nearby areas for water damage'],
+    'IT/AV':['Check if the device is powered on','Verify all cable connections are secure','Try a different cable or port','Restart the device','Check input/source selection'],
+    'Furniture/Fixtures':['Avoid forcing the mechanism','Check for loose screws or bolts','Inspect for visible cracks or damage','Restrict use until repaired','Document the damage for the technician'],
+    'Mechanical':['Turn off and disconnect the equipment','Listen for the source of the noise','Check for visible loose parts','Do not attempt to open or repair without training','Note when the issue started'],
+    'Structural':['Keep people away from the affected area','Document with photos for the technician','Check if the issue is worsening','Do not attempt temporary fixes','Report to facilities management immediately'],
+    'Safety':['Follow emergency procedures if active hazard','Evacuate area if fire or gas is suspected','Do not use expired safety equipment','Report immediately to safety officer','Document the exact location and nature'],
+    'Housekeeping':['Identify the source of the issue','Block off the affected area if needed','Note any health or hygiene concerns','Check if it is a recurring issue','Schedule professional cleaning if needed'],
+  };
+  let recurringWarning=null;
+  if(ctx){const ai=S.issues.filter(i=>i.assetId===ctx.id);if(ai.length>=2)recurringWarning=`This asset has ${ai.length} previous issue(s). Pattern analysis suggests a recurring problem.`;}
+  return{title,category,priority,possibleCauses:(causesMap[category]||['Unknown — needs inspection']).slice(0,4),initialChecks:(checksMap[category]||['Assess the situation safely']).slice(0,5),recurringWarning,aiSuggested:true};
+}
+
+function aiSummary(notes,findings,parts,name){
+  const t=(notes||'')+' '+(findings||'');const l=t.toLowerCase();let s=`Maintenance service completed for ${name}. `;
+  if(l.includes('replace')||l.includes('changed')||parts)s+=`Components replaced${parts?': '+parts+'.':'.'} `;
+  if(l.includes('clean')||l.includes('dust')||l.includes('filter'))s+='Cleaning and filter maintenance performed. ';
+  if(l.includes('repair')||l.includes('fix')||l.includes('tighten'))s+='Repair work completed successfully. ';
+  if(l.includes('test')||l.includes('verify')||l.includes('check'))s+='Post-repair testing confirmed resolution. ';
+  if(s===`Maintenance service completed for ${name}. `)s+='The reported issue was addressed. Asset is now operational.';
+  return s;
+}
+
+function aiPreventive(asset){
+  if(!asset)return null;
+  const ai=S.issues.filter(i=>i.assetId===asset.id);
+  const recs=[];
+  if(ai.filter(i=>i.priority==='High'||i.priority==='Critical').length>=2)recs.push('Consider a comprehensive overhaul instead of repeated repairs — recurring high-priority issues indicate underlying degradation.');
+  if(asset.condition==='Poor')recs.push(`Asset condition is Poor. Schedule a detailed inspection and budget for potential replacement.`);
+  if(asset.nextServiceDate&&new Date(asset.nextServiceDate)<new Date())recs.push(`Service is overdue by ${Math.ceil((Date.now()-new Date(asset.nextServiceDate))/86400000)} days. Prioritize scheduling.`);
+  const catRec={'HVAC':'Schedule quarterly filter cleaning and annual refrigerant check.','Electrical':'Schedule annual wiring inspection and load testing.','Plumbing':'Schedule semi-annual pipe inspection for corrosion and leaks.','IT/AV':'Schedule quarterly cleaning and annual hardware diagnostic.','Mechanical':'Schedule monthly lubrication checks and quarterly alignment.','Safety':'Monthly visual inspection. Annual professional certification.','Furniture/Fixtures':'Quarterly hardware tightening and annual condition assessment.'};
+  if(catRec[asset.category])recs.push(catRec[asset.category]);
+  return recs.length?recs:null;
+}
+
+// =============================================
+// RENDER ENGINE
+// =============================================
+function render(){
+  const route=parseRoute(getRoute());S.page=route.page;const app=document.getElementById('app');
+  if(isPub()){app.innerHTML=renderPublicPage(route.params.id);bindPubEvents(route.params.id);return;}
+  if(!S.user&&!['login','register'].includes(route.page)){navigate('/login');return;}
+  let html='';
+  if(['login','register'].includes(route.page))html=route.page==='login'?renderLogin():renderRegister();
+  else html=renderSB()+renderTB(route)+`<div class="content fade-up">${renderPg(route)}</div>`;
+  if(!isFBReady&&S.user)html=`<div class="demo-banner no-print"><i class="fas fa-flask"></i><span>Demo Mode — Data in localStorage. Configure Firebase for multi-user persistence.</span><span class="ms-auto" style="font-size:11px;opacity:.7"><kbd class="kbd">?</kbd> Keyboard Shortcuts</span></div>`+html;
+  app.innerHTML=html;bindEvents(route);
+}
+
+function renderPg(r){
+  switch(r.page){case'dashboard':return renderDash();case'assets':return renderAssets();case'assetNew':return renderAssetForm();case'assetDetail':return renderAssetDetail(r.params.id);case'assetEdit':return renderAssetForm(r.params.id);case'issues':return renderIssues();case'issueDetail':return renderIssueDetail(r.params.id);default:return renderDash();}
+}
+
+// =============================================
+// SIDEBAR
+// =============================================
+function renderSB(){
+  const ini=(S.user.displayName||'U').split(' ').map(w=>w[0]).join('').toUpperCase().slice(0,2);
+  const ac=(p)=>S.page===p?'active':'';
+  const unassigned=S.issues.filter(i=>i.status==='Reported').length;
+  const active=S.issues.filter(i=>!['Resolved','Closed'].includes(i.status)).length;
+  return`<aside class="sidebar" id="sidebar"><div class="sidebar-brand"><div class="brand-row"><div class="logo">MQ</div><div><h5>MaintainIQ</h5><small>Maintenance Platform</small></div></div></div><nav class="sidebar-nav"><div class="nav-sec">Overview</div><div class="nav-item ${ac('dashboard')}" onclick="navigate('/dashboard')"><i class="fas fa-th-large"></i>Dashboard</div><div class="nav-sec">Management</div><div class="nav-item ${ac('assets')||ac('assetNew')||ac('assetDetail')||ac('assetEdit')}" onclick="navigate('/assets')"><i class="fas fa-cubes"></i>Assets<span class="badge-count">${S.assets.length}</span></div><div class="nav-item ${ac('issues')||ac('issueDetail')}" onclick="navigate('/issues')"><i class="fas fa-exclamation-triangle"></i>Issues${active?`<span class="badge-count">${active}</span>`:''}</div><div class="nav-sec">Quick Actions</div><div class="nav-item" onclick="navigate('/assets/new')"><i class="fas fa-plus-circle"></i>Register Asset</div>${unassigned?`<div class="nav-item" onclick="navigate('/issues')" style="color:var(--warning)"><i class="fas fa-bell"></i>${unassigned} Unassigned</div>`:''}</nav><div class="sidebar-footer"><div class="sidebar-user" onclick="toggleTheme()" title="Toggle theme"><div class="avatar">${ini}</div><div class="info"><div class="name">${S.user.displayName||'User'}</div><div class="role">${S.user.role} · <i class="fas fa-${S.theme==='dark'?'moon':'sun'}" style="font-size:10px"></i></div></div></div></div></aside>`;
+}
+
+function renderTB(r){
+  const titles={dashboard:'Dashboard',assets:'Assets',assetNew:'Register Asset',assetDetail:'Asset Details',assetEdit:'Edit Asset',issues:'Issues',issueDetail:'Issue Details'};
+  const unread=S.notifs.filter(n=>!n.read).length;
+  return`<header class="topbar no-print"><div class="left"><button class="mobile-toggle" onclick="toggleSB()"><i class="fas fa-bars"></i></button><span class="page-title">${titles[r.page]||''}</span></div><div class="right"><button class="topbar-btn" onclick="toggleTheme()" title="Toggle theme"><i class="fas fa-${S.theme==='dark'?'sun':'moon'}"></i></button><button class="topbar-btn" onclick="toggleNotif()" title="Notifications">${unread?`<span class="notif-dot"></span>`:''}<i class="fas fa-bell"></i></button></div></header>`;
+}
+
+// =============================================
+// AUTH
+// =============================================
+function renderLogin(){
+  return`<div class="auth-wrap"><div class="auth-left"><div style="max-width:400px"><div style="display:flex;align-items:center;gap:14px;margin-bottom:40px"><div style="width:50px;height:50px;background:linear-gradient(135deg,var(--accent),#D97706);border-radius:12px;display:flex;align-items:center;justify-content:center;font-weight:800;color:#000;font-size:20px;font-family:'Space Grotesk';box-shadow:0 4px 20px rgba(232,160,25,.3)">MQ</div><div><h2 class="hd" style="font-size:26px;font-weight:800;margin:0;letter-spacing:-.5px">MaintainIQ</h2><p style="font-size:13px;color:var(--t3);margin:0">AI-Powered Maintenance Platform</p></div></div><h3 class="hd" style="font-size:32px;font-weight:800;margin-bottom:12px;letter-spacing:-.8px;line-height:1.2">Give every asset<br>a digital identity.</h3><p style="font-size:15px;color:var(--t2);margin-bottom:36px;line-height:1.7">Scan. Report. Diagnose. Maintain.<br>Complete lifecycle management for physical assets.</p><ul class="auth-features"><li><i class="fas fa-qrcode"></i>QR-accessible asset pages</li><li><i class="fas fa-robot"></i>AI-powered issue triage</li><li><i class="fas fa-history"></i>Permanent maintenance history</li><li><i class="fas fa-chart-bar"></i>Cost tracking and analytics</li><li><i class="fas fa-bell"></i>Smart notifications</li></ul></div></div><div class="auth-right"><div class="auth-card"><div class="alogo"><div class="l">MQ</div><div><h5 style="margin:0;font-size:16px;font-weight:700">Welcome Back</h5></div></div><h3 style="font-size:22px;font-weight:700">Sign In</h3><p class="sub">Access your maintenance dashboard</p><form id="loginForm"><div class="mb-3"><label class="form-label">Email</label><input type="email" class="form-control" id="lEmail" required placeholder="admin@maintainiq.pk"></div><div class="mb-4"><label class="form-label">Password</label><input type="password" class="form-control" id="lPass" required placeholder="Enter password" minlength="6"></div><button type="submit" class="btn btn-accent w-100 mb-3">Sign In</button></form><div class="auth-divider">or continue with demo</div><button class="btn btn-ghost w-100 mb-2" onclick="demoLogin('admin')"><i class="fas fa-user-shield me-2"></i>Demo Admin</button><button class="btn btn-ghost w-100 mb-4" onclick="demoLogin('technician')"><i class="fas fa-wrench me-2"></i>Demo Technician</button><p class="text-center mb-0" style="font-size:13px;color:var(--t3)">New here? <a href="#/register">Create account</a></p></div></div></div>`;
+}
+
+function renderRegister(){
+  return`<div class="auth-wrap"><div class="auth-left"><div style="max-width:400px"><div style="display:flex;align-items:center;gap:14px;margin-bottom:40px"><div style="width:50px;height:50px;background:linear-gradient(135deg,var(--accent),#D97706);border-radius:12px;display:flex;align-items:center;justify-content:center;font-weight:800;color:#000;font-size:20px;font-family:'Space Grotesk';box-shadow:0 4px 20px rgba(232,160,25,.3)">MQ</div><div><h2 class="hd" style="font-size:26px;font-weight:800;margin:0;letter-spacing:-.5px">MaintainIQ</h2><p style="font-size:13px;color:var(--t3);margin:0">AI-Powered Maintenance Platform</p></div></div><h3 class="hd" style="font-size:32px;font-weight:800;margin-bottom:12px;letter-spacing:-.8px;line-height:1.2">Join your<br>maintenance team.</h3><p style="font-size:15px;color:var(--t2);margin-bottom:36px;line-height:1.7">Create an account to start managing assets, reporting issues, and tracking maintenance.</p></div></div><div class="auth-right"><div class="auth-card"><div class="alogo"><div class="l">MQ</div><div><h5 style="margin:0;font-size:16px;font-weight:700">Create Account</h5></div></div><h3 style="font-size:22px;font-weight:700">Get Started</h3><p class="sub">Set up your organization profile</p><form id="regForm"><div class="mb-3"><label class="form-label">Full Name</label><input type="text" class="form-control" id="rName" required placeholder="Your full name"></div><div class="mb-3"><label class="form-label">Email</label><input type="email" class="form-control" id="rEmail" required placeholder="you@org.pk"></div><div class="mb-3"><label class="form-label">Organization</label><input type="text" class="form-control" id="rOrg" required placeholder="Organization name"></div><div class="mb-3"><label class="form-label">Role</label><select class="form-select" id="rRole"><option value="technician">Technician</option><option value="admin">Administrator</option></select></div><div class="mb-4"><label class="form-label">Password</label><input type="password" class="form-control" id="rPass" required placeholder="Min 6 characters" minlength="6"></div><button type="submit" class="btn btn-accent w-100 mb-3">Create Account</button></form><p class="text-center mb-0" style="font-size:13px;color:var(--t3)">Already registered? <a href="#/login">Sign in</a></p></div></div></div>`;
+}
+
+// =============================================
+// DASHBOARD
+// =============================================
+function renderDash(){
+  const total=S.assets.length;const op=S.assets.filter(a=>a.status==='Operational').length;
+  const activeI=S.issues.filter(i=>!['Resolved','Closed'].includes(i.status)).length;
+  const maint=S.assets.filter(a=>['Under Maintenance','Under Inspection'].includes(a.status)).length;
+  const oos=S.assets.filter(a=>a.status==='Out of Service').length;
+  const resolved=S.issues.filter(i=>i.status==='Resolved'||i.status==='Closed').length;
+  const rh=S.history.sort((a,b)=>b.timestamp-a.timestamp).slice(0,6);
+  const opPct=total?Math.round(op/total*100):0;
+  // Category distribution for chart
+  const catDist={};S.assets.forEach(a=>{catDist[a.category]=(catDist[a.category]||0)+1;});
+  const maxCat=Math.max(...Object.values(catDist),1);
+  // Monthly cost trend (last 6 months)
+  const months=[];for(let i=5;i>=0;i--){const d=new Date();d.setMonth(d.getMonth()-i);const m=d.getMonth(),y=d.getFullYear();let cost=0;S.issues.filter(i=>i.status==='Resolved'&&i.resolvedAt&&new Date(i.resolvedAt).getMonth()===m&&new Date(i.resolvedAt).getFullYear()===y).forEach(i=>cost+=(i.totalCost||0));months.push({label:d.toLocaleDateString('en',{month:'short'}),cost});}
+  const maxCost=Math.max(...months.map(m=>m.cost),1);
+
+  return`
+  <div class="row g-3 mb-4">
+    <div class="col-6 col-xl-3"><div class="miq-card card-glow stat-card slide-in" style="animation-delay:.05s"><div class="stat-icon" style="background:var(--accent-l);color:var(--accent)"><i class="fas fa-cubes"></i></div><div class="stat-value">${total}</div><div class="stat-label">Total Assets</div><div class="stat-change" style="background:var(--accent-l);color:var(--accent)"><i class="fas fa-layer-group" style="font-size:9px"></i> Tracked</div></div></div>
+    <div class="col-6 col-xl-3"><div class="miq-card card-glow stat-card slide-in" style="animation-delay:.1s"><div class="stat-icon" style="background:rgba(34,197,94,.08);color:var(--success)"><i class="fas fa-check-circle"></i></div><div class="stat-value">${op}<span style="font-size:14px;font-weight:400;color:var(--t3)">/${total}</span></div><div class="stat-label">Operational</div><div class="progress-mini mt-2"><div class="bar" style="width:${opPct}%;background:var(--success)"></div></div></div></div>
+    <div class="col-6 col-xl-3"><div class="miq-card card-glow stat-card slide-in" style="animation-delay:.15s"><div class="stat-icon" style="background:rgba(250,204,21,.08);color:var(--warning)"><i class="fas fa-exclamation-triangle"></i></div><div class="stat-value">${activeI}</div><div class="stat-label">Active Issues</div>${activeI?`<div class="stat-change" style="background:rgba(239,68,68,.08);color:var(--danger)"><i class="fas fa-arrow-up" style="font-size:9px"></i> Needs attention</div>`:`<div class="stat-change" style="background:rgba(34,197,94,.08);color:var(--success)"><i class="fas fa-check" style="font-size:9px"></i> All clear</div>`}</div></div>
+    <div class="col-6 col-xl-3"><div class="miq-card card-glow stat-card slide-in" style="animation-delay:.2s"><div class="stat-icon" style="background:rgba(6,182,212,.08);color:var(--info)"><i class="fas fa-wrench"></i></div><div class="stat-value">${maint}</div><div class="stat-label">In Maintenance</div>${oos?`<div class="stat-change" style="background:rgba(239,68,68,.08);color:var(--danger)"><i class="fas fa-ban" style="font-size:9px"></i> ${oos} out of service</div>`:''}</div></div>
+  </div>
+
+  <div class="row g-3 mb-4">
+    <div class="col-lg-5">
+      <div class="miq-card card-glow h-100 slide-in" style="animation-delay:.25s">
+        <div class="d-flex justify-content-between align-items-center mb-3"><h6 class="hd mb-0" style="font-size:14px;font-weight:700">Maintenance Cost Trend</h6><span style="font-size:11px;color:var(--t3)">Last 6 months</span></div>
+        <div class="chart-bar">${months.map(m=>`<div class="bar-col"><div class="bar" style="height:${Math.max(m.cost/maxCost*100,2)}%;background:linear-gradient(to top,var(--accent),rgba(232,160,25,.4))"></div><div class="bar-label">${m.label}</div></div>`).join('')}</div>
+        <div class="glow-line"></div>
+        <div class="row g-2">
+          <div class="col-6"><div style="font-size:11px;color:var(--t3)">Total Spent</div><div class="cost-highlight" style="font-size:18px">Rs.${S.costData.totalSpent.toLocaleString()}</div></div>
+          <div class="col-6"><div style="font-size:11px;color:var(--t3)">This Month</div><div class="cost-highlight" style="font-size:18px">Rs.${S.costData.thisMonth.toLocaleString()}</div></div>
+        </div>
+      </div>
+    </div>
+    <div class="col-lg-3">
+      <div class="miq-card card-glow h-100 slide-in" style="animation-delay:.3s">
+        <h6 class="hd mb-3" style="font-size:14px;font-weight:700">Asset Distribution</h6>
+        ${Object.entries(catDist).sort((a,b)=>b[1]-a[1]).map(([cat,cnt])=>`<div class="d-flex align-items-center gap-2 mb-3"><i class="fas ${catIcon(cat)}" style="color:var(--t3);width:16px;font-size:13px"></i><div class="flex-grow-1"><div class="d-flex justify-content-between mb-1"><span style="font-size:12px;color:var(--t2)">${cat}</span><span style="font-size:12px;font-weight:600">${cnt}</span></div><div class="progress-mini"><div class="bar" style="width:${cnt/maxCat*100}%;background:var(--accent)"></div></div></div></div>`).join('')}
+      </div>
+    </div>
+    <div class="col-lg-4">
+      <div class="miq-card card-glow h-100 slide-in" style="animation-delay:.35s">
+        <h6 class="hd mb-3" style="font-size:14px;font-weight:700">Asset Health Overview</h6>
+        ${S.assets.sort((a,b)=>healthScore(a.id)-healthScore(b.id)).slice(0,5).map(a=>{const sc=healthScore(a.id);return`<div class="d-flex align-items-center gap-3 mb-3"><div class="health-ring" style="width:44px;height:44px;flex-shrink:0">${healthRingSVG(sc,44,healthColor(sc))}<span class="score" style="font-size:12px;color:${healthColor(sc)}">${sc}</span></div><div class="flex-grow-1" style="min-width:0"><div style="font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${a.name}</div><div style="font-size:11px;color:var(--t3)">${a.code} · ${healthLabel(sc)}</div></div>${sb(a.status)}</div>`;}).join('')}
+      </div>
+    </div>
+  </div>
+
+  <div class="row g-3">
+    <div class="col-lg-8">
+      <div class="miq-card card-glow slide-in" style="animation-delay:.4s">
+        <div class="d-flex justify-content-between align-items-center mb-3"><h6 class="hd mb-0" style="font-size:14px;font-weight:700">Recent Activity</h6><span style="font-size:11px;color:var(--t3)">${S.history.length} events</span></div>
+        ${rh.length?`<div class="tl">${rh.map(h=>{const cls=h.action.includes('Resolved')||h.action.includes('Completed')?'ok':h.action.includes('Reported')?'hl':h.action.includes('Out of Service')?'err':'';const ic=h.action.includes('Registered')?'fa-plus':h.action.includes('Reported')?'fa-flag':h.action.includes('Assigned')?'fa-user-check':h.action.includes('Resolved')||h.action.includes('Completed')?'fa-check':h.action.includes('Status')?'fa-exchange-alt':'fa-circle';return`<div class="tl-item ${cls}"><div class="tl-dot"><i class="fas ${ic}"></i></div><div class="tl-body"><div class="t">${formatDateTime(h.timestamp)}</div><div class="a">${h.action}</div><div class="d">${h.details}</div></div></div>`;}).join('')}</div>`:'<div class="empty-st"><i class="fas fa-history"></i><h4>No Activity Yet</h4><p>Register assets and report issues to see activity.</p></div>'}
+      </div>
+    </div>
+    <div class="col-lg-4">
+      <div class="miq-card card-glow mb-3 slide-in" style="animation-delay:.45s">
+        <h6 class="hd mb-3" style="font-size:14px;font-weight:700">Issue Overview</h6>
+        ${[{l:'Resolved',v:resolved,c:'var(--success)'},{l:'Active',v:activeI,c:'var(--warning)'},{l:'Total',v:S.issues.length,c:'var(--t1)'}].map(s=>`<div class="d-flex justify-content-between align-items-center py-2" style="border-bottom:1px solid var(--border)"><span style="font-size:13px;color:var(--t2)">${s.l}</span><span style="font-size:16px;font-weight:700;color:${s.c};font-family:'Space Grotesk'">${s.v}</span></div>`).join('')}
+        <div class="glow-line"></div>
+        <div style="font-size:12px;color:var(--t3);margin-bottom:6px">By Priority</div>
+        ${['Critical','High','Medium','Low'].map(p=>{const cnt=S.issues.filter(i=>i.priority===p&&!['Resolved','Closed'].includes(i.status)).length;return`<div class="d-flex align-items-center gap-2 mb-2">${pb(p)}<span style="font-size:12px;color:var(--t2);flex:1">${p}</span><span style="font-size:13px;font-weight:600">${cnt}</span></div>`;}).join('')}
+      </div>
+      <div class="miq-card card-glow slide-in" style="animation-delay:.5s">
+        <h6 class="hd mb-3" style="font-size:14px;font-weight:700">Service Alerts</h6>
+        ${S.assets.filter(a=>a.nextServiceDate&&a.status!=='Retired').sort((a,b)=>new Date(a.nextServiceDate)-new Date(b.nextServiceDate)).slice(0,4).map(a=>{const due=new Date(a.nextServiceDate);const isPast=due<new Date();const days=Math.ceil((due-Date.now())/86400000);return`<div class="d-flex align-items-center gap-3 mb-2" style="cursor:pointer" onclick="navigate('/assets/${a.id}')"><div style="width:32px;height:32px;border-radius:8px;background:${isPast?'rgba(239,68,68,.1)':'rgba(250,204,21,.08)'};display:flex;align-items:center;justify-content:center;color:${isPast?'var(--danger)':'var(--warning)'};font-size:13px;flex-shrink:0"><i class="fas fa-clock"></i></div><div class="flex-grow-1" style="min-width:0"><div style="font-size:12.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${a.name}</div><div style="font-size:11px;color:${isPast?'var(--danger)':'var(--warning)'}">${isPast?'Overdue!':days<=3?`Due in ${days}d`:`Due ${formatDate(a.nextServiceDate)}`}</div></div></div>`;}).join('')||'<p style="font-size:13px;color:var(--t3);text-align:center;padding:16px 0">No upcoming service alerts</p>'}
+      </div>
+    </div>
+  </div>`;
+}
+
+// =============================================
+// ASSETS LIST
+// =============================================
+function renderAssets(){
+  let f=[...S.assets];
+  if(S.filters.search){const s=S.filters.search.toLowerCase();f=f.filter(a=>a.name.toLowerCase().includes(s)||a.code.toLowerCase().includes(s)||a.location.toLowerCase().includes(s));}
+  if(S.filters.status)f=f.filter(a=>a.status===S.filters.status);
+  if(S.filters.category)f=f.filter(a=>a.category===S.filters.category);
+  const cats=[...new Set(S.assets.map(a=>a.category))];
+  const stats=['Operational','Issue Reported','Under Inspection','Under Maintenance','Out of Service','Retired'];
+  const selAll=f.every(a=>S.selectedAssets.has(a.id));
+  return`
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div class="d-flex align-items-center gap-2 flex-wrap">
+      <div class="search-box"><i class="fas fa-search"></i><input type="text" class="form-control" id="aSearch" placeholder="Search assets..." value="${S.filters.search}" style="width:260px"></div>
+      <select class="form-select" id="aCatFilter" style="width:160px"><option value="">All Categories</option>${cats.map(c=>`<option ${S.filters.category===c?'selected':''}>${c}</option>`).join('')}</select>
+    </div>
+    <div class="d-flex gap-2">
+      <button class="btn btn-ghost btn-sm" onclick="exportAssets()"><i class="fas fa-download me-1"></i>Export</button>
+      <button class="btn btn-accent" onclick="navigate('/assets/new')"><i class="fas fa-plus me-2"></i>Register Asset</button>
+    </div>
+  </div>
+  <div class="d-flex flex-wrap gap-2 mb-4">${stats.map(s=>`<div class="chip ${S.filters.status===s?'on':''}" onclick="setF('status','${s}')">${s} <span style="opacity:.6">${S.assets.filter(a=>a.status===s).length}</span></div>`).join('')}</div>
+  ${f.length?`
+  <div class="tbl-wrap"><table class="miq-tbl"><thead><tr><th style="width:40px"><input type="checkbox" class="form-check-input" ${selAll?'checked':''} onchange="toggleSelectAll(this.checked)"></th><th>Asset</th><th>Code</th><th>Category</th><th>Location</th><th>Health</th><th>Status</th><th>Actions</th></tr></thead><tbody>${f.map(a=>{const sc=healthScore(a.id);return`
+    <tr class="${S.selectedAssets.has(a.id)?'selected':''}">
+      <td><input type="checkbox" class="form-check-input" ${S.selectedAssets.has(a.id)?'checked':''} onchange="toggleSelect('${a.id}',this.checked)"></td>
+      <td><div class="d-flex align-items-center gap-3"><div style="width:38px;height:38px;border-radius:9px;background:var(--accent-l);display:flex;align-items:center;justify-content:center;color:var(--accent);font-size:14px;flex-shrink:0"><i class="fas ${catIcon(a.category)}"></i></div><div><div style="font-weight:600;font-size:13.5px">${a.name}</div><div style="font-size:11.5px;color:var(--t3)">${a.model||''}</div></div></div></td>
+      <td><code style="background:var(--bg2);padding:3px 9px;border-radius:5px;font-size:12.5px;font-family:'Space Grotesk'">${a.code}</code></td>
+      <td style="font-size:13px">${a.category}</td>
+      <td style="font-size:12.5px;color:var(--t2);max-width:160px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${a.location}</td>
+      <td><div class="d-flex align-items-center gap-2"><div class="health-ring" style="width:32px;height:32px;flex-shrink:0">${healthRingSVG(sc,32,healthColor(sc))}<span class="score" style="font-size:9px;color:${healthColor(sc)}">${sc}</span></div></div></td>
+      <td>${sb(a.status)}</td>
+      <td><div class="d-flex gap-1"><button class="btn btn-ghost btn-sm" onclick="navigate('/assets/${a.id}')" title="View"><i class="fas fa-eye"></i></button><button class="btn btn-ghost btn-sm" onclick="navigate('/assets/${a.id}/edit')" title="Edit"><i class="fas fa-pen"></i></button><button class="btn btn-ghost btn-sm" onclick="showQR('${a.id}')" title="QR"><i class="fas fa-qrcode"></i></button></div></td>
+    </tr>`;}).join('')}</tbody></table></div>
+  ${S.selectedAssets.size?`<div class="d-flex align-items-center gap-3 mt-3 p-3" style="background:var(--accent-l);border:1px solid rgba(232,160,25,.15);border-radius:10px"><span style="font-size:13px;font-weight:600;color:var(--accent)">${S.selectedAssets.size} selected</span><button class="btn btn-outline-accent btn-sm" onclick="bulkQRLables()"><i class="fas fa-qrcode me-1"></i>Bulk QR Labels</button><button class="btn btn-ghost btn-sm" onclick="S.selectedAssets.clear();render()">Clear</button></div>`:''}
+  `:'<div class="empty-st"><i class="fas fa-cubes"></i><h4>No Assets Found</h4><p>Adjust filters or register a new asset.</p></div>'}`;
+}
+
+// =============================================
+// ASSET FORM
+// =============================================
+function renderAssetForm(eid){
+  const a=eid?getA(eid):null;const isE=!!a;
+  const cats=['IT/AV','HVAC','Electrical','Plumbing','Mechanical','Structural','Furniture/Fixtures','Safety','Housekeeping','Other'];
+  const conds=['Good','Fair','Poor','Critical'];
+  const stats=['Operational','Issue Reported','Under Inspection','Under Maintenance','Out of Service','Retired'];
+  return`<div class="row justify-content-center"><div class="col-lg-8 col-xl-7"><div class="miq-card card-glow fade-up"><h5 class="hd mb-1">${isE?'Edit Asset':'Register New Asset'}</h5><p style="font-size:13px;color:var(--t3);margin-bottom:24px">${isE?'Update asset information.':'Create a digital record for a physical asset.'}</p><form id="assetForm"><div class="row g-3"><div class="col-md-6"><label class="form-label">Asset Name *</label><input type="text" class="form-control" id="af_name" required value="${isE?a.name:''}"></div><div class="col-md-6"><label class="form-label">Asset Code * ${!isE?'<small style="color:var(--t3)">(auto)</small>':''}</label><div class="input-group"><input type="text" class="form-control" id="af_code" required value="${isE?a.code:genCode()}" ${isE?'readonly':''}><button class="btn btn-ghost" type="button" onclick="document.getElementById('af_code').value=genCode()" ${isE?'disabled':''}><i class="fas fa-sync-alt"></i></button></div></div><div class="col-md-6"><label class="form-label">Category *</label><select class="form-select" id="af_cat" required>${cats.map(c=>`<option ${isE&&a.category===c?'selected':''}>${c}</option>`).join('')}</select></div><div class="col-md-6"><label class="form-label">Location *</label><input type="text" class="form-control" id="af_loc" required value="${isE?a.location:''}" placeholder="Block A - Room 101"></div><div class="col-md-6"><label class="form-label">Model</label><input type="text" class="form-control" id="af_model" value="${isE?a.model||'':''}"></div><div class="col-md-6"><label class="form-label">Manufacturer</label><input type="text" class="form-control" id="af_mfr" value="${isE?a.manufacturer||'':''}"></div><div class="col-md-4"><label class="form-label">Condition</label><select class="form-select" id="af_cond">${conds.map(c=>`<option ${isE&&a.condition===c?'selected':''}>${c}</option>`).join('')}</select></div><div class="col-md-4"><label class="form-label">Status</label><select class="form-select" id="af_stat">${stats.map(s=>`<option ${isE&&a.status===s?'selected':''}>${s}</option>`).join('')}</select></div><div class="col-md-4"><label class="form-label">Install Date</label><input type="date" class="form-control" id="af_inst" value="${isE?a.installDate||'':''}"></div><div class="col-md-6"><label class="form-label">Last Service</label><input type="date" class="form-control" id="af_ls" value="${isE?a.lastServiceDate||'':''}"></div><div class="col-md-6"><label class="form-label">Next Service</label><input type="date" class="form-control" id="af_ns" value="${isE?a.nextServiceDate||'':''}"></div><div class="col-12"><label class="form-label">Private Notes <small style="color:var(--t3)">(not shown publicly)</small></label><textarea class="form-control" id="af_notes" rows="2">${isE?a.notes||'':''}</textarea></div></div><div class="d-flex gap-2 mt-4"><button type="submit" class="btn btn-accent">${isE?'Update Asset':'Register Asset'}</button><button type="button" class="btn btn-ghost" onclick="navigate('/assets')">Cancel</button></div></form></div></div></div>`;
+}
+
+// =============================================
+// ASSET DETAIL
+// =============================================
+function renderAssetDetail(id){
+  const a=getA(id);if(!a)return'<div class="empty-st"><i class="fas fa-exclamation-circle"></i><h4>Asset Not Found</h4></div>';
+  const hist=getAH(id);const ai=S.issues.filter(i=>i.assetId===id).sort((x,y)=>y.createdAt-x.createdAt);
+  const pubUrl=location.origin+location.pathname+'#/public/'+id;
+  const sc=healthScore(id);const recs=aiPreventive(a);
+  return`<div class="row g-3"><div class="col-lg-8"><div class="miq-card card-glow mb-3 fade-up"><div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-2"><div><h4 class="hd mb-1" style="font-size:22px">${a.name}</h4><div class="d-flex flex-wrap gap-2 align-items-center"><code style="background:var(--bg2);padding:3px 10px;border-radius:5px;font-size:13px;font-family:'Space Grotesk'">${a.code}</code>${sb(a.status)}<span class="badge-s" style="background:var(--bg2);color:var(--t2)">${a.category}</span></div></div><div class="d-flex align-items-center gap-3"><div class="health-ring" style="width:56px;height:56px">${healthRingSVG(sc,56,healthColor(sc))}<span class="score" style="font-size:15px;color:${healthColor(sc)}">${sc}</span></div><div class="d-flex gap-2 flex-wrap"><button class="btn btn-ghost btn-sm" onclick="navigator.clipboard.writeText('${pubUrl}');toast('Link copied!','success')"><i class="fas fa-link me-1"></i>Copy</button><button class="btn btn-ghost btn-sm" onclick="showQR('${a.id}')"><i class="fas fa-qrcode me-1"></i>QR</button><a href="#/public/${a.id}" target="_blank" class="btn btn-ghost btn-sm"><i class="fas fa-external-link-alt"></i></a><button class="btn btn-ghost btn-sm" onclick="navigate('/assets/${a.id}/edit')"><i class="fas fa-pen"></i></button></div></div></div><div class="glow-line"></div><div class="row g-3">${[['Location',a.location],['Condition',`<span style="color:${a.condition==='Good'?'var(--success)':a.condition==='Fair'?'var(--warning)':'var(--danger)'}">${a.condition}</span>`],['Model',a.model||'—'],['Manufacturer',a.manufacturer||'—'],['Installed',formatDate(a.installDate)],['Last Service',formatDate(a.lastServiceDate)],['Next Service',formatDate(a.nextServiceDate)]].map(([l,v])=>`<div class="col-sm-6 col-md-4"><div style="font-size:11px;color:var(--t3);margin-bottom:2px;text-transform:uppercase;letter-spacing:.3px">${l}</div><div style="font-size:14px;font-weight:500">${v}</div></div>`).join('')}<div class="col-12"><div style="font-size:11px;color:var(--t3);margin-bottom:2px;text-transform:uppercase;letter-spacing:.3px">Private Notes</div><div style="font-size:13.5px;color:var(--t2)">${a.notes||'None'}</div></div></div></div>
+  ${recs?`<div class="miq-card card-glow mb-3 fade-up" style="animation-delay:.1s"><div class="d-flex align-items-center gap-2 mb-3"><div style="width:28px;height:28px;border-radius:7px;background:rgba(6,182,212,.1);display:flex;align-items:center;justify-content:center;color:var(--info);font-size:12px"><i class="fas fa-robot"></i></div><h6 class="hd mb-0" style="font-size:14px;font-weight:700">AI Preventive Recommendations</h6></div>${recs.map(r=>`<div style="display:flex;gap:10px;padding:10px 0;border-bottom:1px solid var(--border);font-size:13px;color:var(--t2)"><i class="fas fa-lightbulb" style="color:var(--accent);margin-top:2px;flex-shrink:0"></i><span>${r}</span></div>`).join('')}</div>`:''}
+  <div class="miq-card card-glow fade-up" style="animation-delay:.15s"><div class="d-flex justify-content-between align-items-center mb-3"><h6 class="hd mb-0" style="font-size:14px;font-weight:700">Issues (${ai.length})</h6></div>${ai.length?`<div class="tbl-wrap"><table class="miq-tbl"><thead><tr><th>Issue</th><th>Priority</th><th>Status</th><th>Cost</th><th>Date</th></tr></thead><tbody>${ai.map(i=>`<tr style="cursor:pointer" onclick="navigate('/issues/${i.id}')"><td><div style="font-weight:600;font-size:13px">${i.title}</div><div style="font-size:11px;color:var(--t3)">${i.issueNumber}</div></td><td>${pb(i.priority)}</td><td>${sb(i.status)}</td><td class="cost-highlight" style="font-size:13px">${i.totalCost?'Rs.'+i.totalCost.toLocaleString():'—'}</td><td style="font-size:12.5px;color:var(--t2)">${formatDate(i.createdAt)}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty-st" style="padding:30px"><i class="fas fa-check-circle" style="color:var(--success)"></i><p>No issues reported.</p></div>'}</div></div>
+  <div class="col-lg-4"><div class="miq-card card-glow mb-3 text-center fade-up" style="animation-delay:.2s"><h6 class="hd mb-3" style="font-size:14px;font-weight:700">QR Code</h6><div id="qrD_${a.id}" style="display:inline-block;padding:14px;background:#fff;border-radius:10px;margin-bottom:12px"></div><div style="font-size:12px;color:var(--t3);margin-bottom:14px">Scan to report an issue</div><div class="d-flex gap-2 justify-content-center"><button class="btn btn-outline-accent btn-sm" onclick="showQR('${a.id}')"><i class="fas fa-print me-1"></i>Print</button><button class="btn btn-ghost btn-sm" onclick="dlQR('${a.id}','${a.code}')"><i class="fas fa-download me-1"></i>Download</button></div></div>
+  <div class="miq-card card-glow fade-up" style="animation-delay:.25s"><h6 class="hd mb-3" style="font-size:14px;font-weight:700">History</h6>${hist.length?`<div class="tl">${hist.map(h=>{const cls=h.action.includes('Resolved')||h.action.includes('Completed')?'ok':h.action.includes('Reported')?'hl':'';const ic=h.action.includes('Registered')?'fa-plus':h.action.includes('Reported')?'fa-flag':h.action.includes('Assigned')?'fa-user-check':h.action.includes('Resolved')||h.action.includes('Completed')?'fa-check':'fa-circle';return`<div class="tl-item ${cls}"><div class="tl-dot"><i class="fas ${ic}"></i></div><div class="tl-body"><div class="t">${formatDateTime(h.timestamp)}</div><div class="a">${h.action}</div><div class="d">${h.details}</div></div></div>`;}).join('')}</div>`:'<p style="font-size:13px;color:var(--t3);text-align:center;padding:20px 0">No history yet.</p>'}</div></div></div>`;
+}
+
+// =============================================
+// PUBLIC PAGE
+// =============================================
+function renderPublicPage(id){
+  const a=getA(id);
+  if(!a)return`<div class="pub-wrap"><div class="pub-header"><div class="br"><div class="l">MQ</div><span style="font-weight:700;font-size:15px">MaintainIQ</span></div></div><div class="pub-content"><div class="pub-card text-center" style="padding:60px 20px"><i class="fas fa-exclamation-triangle d-block mb-3" style="font-size:40px;color:var(--danger);opacity:.4"></i><h4 style="color:var(--t2)">Asset Not Found</h4><p style="color:var(--t3);font-size:14px">Invalid or broken link.</p></div></div></div>`;
+  const hist=getAH(id).slice(0,5);
+  const ri=S.issues.filter(i=>i.assetId===id&&!['Closed'].includes(i.status)).slice(0,3);
+  return`<div class="pub-wrap"><div class="pub-header"><div class="br"><div class="l">MQ</div><span style="font-weight:700;font-size:15px">MaintainIQ</span></div><span style="font-size:11px;color:var(--t3)">Public Asset Page</span></div><div class="pub-content"><div class="pub-card fade-up"><div class="d-flex justify-content-between align-items-start mb-2 flex-wrap gap-2"><div><h4 class="hd mb-1" style="font-size:20px">${a.name}</h4><code style="background:var(--bg2);padding:3px 10px;border-radius:5px;font-size:12.5px;font-family:'Space Grotesk'">${a.code}</code></div>${sb(a.status)}</div>${a.status==='Retired'?'<div style="background:rgba(239,68,68,.08);border:1px solid rgba(239,68,68,.15);border-radius:8px;padding:10px 14px;font-size:13px;color:var(--danger)"><i class="fas fa-exclamation-triangle me-2"></i>Retired — no longer in service.</div>':''}<div class="glow-line"></div>${[['Category',a.category],['Location',a.location],['Condition',`<span style="color:${a.condition==='Good'?'var(--success)':a.condition==='Fair'?'var(--warning)':'var(--danger)'}">${a.condition}</span>`],['Last Service',formatDate(a.lastServiceDate)],['Next Service',formatDate(a.nextServiceDate)]].map(([l,v])=>`<div class="pub-row"><span class="lb">${l}</span><span class="vl">${v}</span></div>`).join('')}</div>
+  ${ri.length?`<div class="pub-card fade-up" style="animation-delay:.1s"><h6 class="hd mb-3" style="font-size:15px;font-weight:700">Active Issues</h6>${ri.map(i=>`<div style="background:var(--bg2);border:1px solid var(--border);border-radius:9px;padding:14px;margin-bottom:8px"><div class="d-flex justify-content-between mb-1"><span style="font-weight:600;font-size:13.5px">${i.title}</span>${pb(i.priority)}</div><div style="font-size:11.5px;color:var(--t3)">${i.issueNumber} · ${i.status}</div><div style="font-size:13px;color:var(--t2);margin-top:6px">${i.description}</div></div>`).join('')}</div>`:''}
+  ${hist.length?`<div class="pub-card fade-up" style="animation-delay:.15s"><h6 class="hd mb-3" style="font-size:15px;font-weight:700">Recent Activity</h6><div class="tl">${hist.map(h=>{const ic=h.action.includes('Registered')?'fa-plus':h.action.includes('Reported')?'fa-flag':h.action.includes('Resolved')?'fa-check':'fa-circle';return`<div class="tl-item"><div class="tl-dot"><i class="fas ${ic}"></i></div><div class="tl-body"><div class="t">${formatDateTime(h.timestamp)}</div><div class="a">${h.action}</div><div class="d">${h.details}</div></div></div>`;}).join('')}</div></div>`:''}
+  <div class="pub-card text-center fade-up" style="animation-delay:.2s"><p style="font-size:14px;color:var(--t2);margin-bottom:16px">Noticed a problem with this asset?</p><button class="btn btn-accent" onclick="openRI('${a.id}')"><i class="fas fa-flag me-2"></i>Report an Issue</button></div>
+  <div style="text-align:center;padding:24px 0;font-size:12px;color:var(--t3)">Powered by <strong style="color:var(--accent)">MaintainIQ</strong></div></div><div id="riModal" style="display:none"></div></div>`;
+}
+
+// =============================================
+// ISSUES LIST
+// =============================================
+function renderIssues(){
+  let f=[...S.issues];
+  if(S.filters.search){const s=S.filters.search.toLowerCase();f=f.filter(i=>i.title.toLowerCase().includes(s)||i.issueNumber.toLowerCase().includes(s));}
+  if(S.filters.status)f=f.filter(i=>i.status===S.filters.status);
+  if(S.filters.priority)f=f.filter(i=>i.priority===S.filters.priority);
+  const stats=['Reported','Assigned','Inspection Started','Maintenance In Progress','Waiting for Parts','Resolved','Closed','Reopened'];
+  return`
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div class="search-box"><i class="fas fa-search"></i><input type="text" class="form-control" id="iSearch" placeholder="Search issues..." value="${S.filters.search}" style="width:300px"></div>
+  </div>
+  <div class="d-flex flex-wrap gap-2 mb-3">${stats.map(s=>`<div class="chip ${S.filters.status===s?'on':''}" onclick="setF('status','${s}')">${s} <span style="opacity:.6">${S.issues.filter(i=>i.status===s).length}</span></div>`).join('')}</div>
+  <div class="d-flex flex-wrap gap-2 mb-4"><span style="font-size:11px;color:var(--t3);line-height:28px;margin-right:4px">Priority:</span>${['Low','Medium','High','Critical'].map(p=>`<div class="chip ${S.filters.priority===p?'on':''}" onclick="setF('priority','${p}')">${p}</div>`).join('')}</div>
+  ${f.length?`<div class="tbl-wrap"><table class="miq-tbl"><thead><tr><th>Issue</th><th>Asset</th><th>Priority</th><th>Status</th><th>Assigned</th><th>Cost</th><th>Date</th><th></th></tr></thead><tbody>${f.sort((a,b)=>b.createdAt-a.createdAt).map(i=>{const a=getA(i.assetId);return`<tr style="cursor:pointer" onclick="navigate('/issues/${i.id}')"><td><div style="font-weight:600;font-size:13px">${i.title}</div><div style="font-size:11px;color:var(--t3)">${i.issueNumber}${i.aiSuggested?' <i class="fas fa-robot" style="color:var(--accent);font-size:10px"></i>':''}</div></td><td style="font-size:13px">${a?a.name:'—'}</td><td>${pb(i.priority)}</td><td>${sb(i.status)}</td><td style="font-size:12.5px;color:var(--t2)">${i.assignedTo||'Unassigned'}</td><td class="cost-highlight" style="font-size:13px">${i.totalCost?'Rs.'+i.totalCost.toLocaleString():'—'}</td><td style="font-size:12.5px;color:var(--t2)">${formatDate(i.createdAt)}</td><td><i class="fas fa-chevron-right" style="color:var(--t3);font-size:12px"></i></td></tr>`;}).join('')}</tbody></table></div>`:'<div class="empty-st"><i class="fas fa-check-circle" style="color:var(--success)"></i><h4>No Issues Found</h4><p>No issues match your filters.</p></div>'}`;
+}
+
+// =============================================
+// ISSUE DETAIL
+// =============================================
+function renderIssueDetail(id){
+  const i=getI(id);if(!i)return'<div class="empty-st"><i class="fas fa-exclamation-circle"></i><h4>Issue Not Found</h4></div>';
+  const a=getA(i.assetId);const ih=S.history.filter(h=>h.issueId===id).sort((a,b)=>b.timestamp-a.timestamp);
+  const next={'Reported':['Assigned'],'Assigned':['Inspection Started'],'Inspection Started':['Maintenance In Progress','Waiting for Parts'],'Waiting for Parts':['Maintenance In Progress'],'Maintenance In Progress':['Resolved'],'Resolved':['Closed','Reopened'],'Reopened':['Assigned'],'Closed':[]};
+  const allowed=next[i.status]||[];
+  const workflow=['Reported','Assigned','Inspection Started','Maintenance In Progress','Resolved','Closed'];
+  const cIdx=workflow.indexOf(i.status);
+
+  return`<div class="row g-3"><div class="col-lg-8"><div class="miq-card card-glow mb-3 fade-up"><div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-2"><div><div style="font-size:12px;color:var(--t3);margin-bottom:4px">${i.issueNumber} ${i.aiSuggested?'<i class="fas fa-robot" style="color:var(--accent)" title="AI Triaged"></i>':''}</div><h4 class="hd mb-2" style="font-size:20px">${i.title}</h4><div class="d-flex flex-wrap gap-2">${sb(i.status)}${pb(i.priority)}<span class="badge-s" style="background:var(--bg2);color:var(--t2)">${i.category}</span></div></div></div><div class="glow-line"></div><div class="row g-3 mb-3"><div class="col-sm-6"><div style="font-size:11px;color:var(--t3);text-transform:uppercase;letter-spacing:.3px;margin-bottom:3px">Description</div><div style="font-size:14px;line-height:1.6">${i.description}</div></div><div class="col-sm-6"><div style="font-size:11px;color:var(--t3);text-transform:uppercase;letter-spacing:.3px;margin-bottom:3px">Reporter</div><div style="font-size:14px;font-weight:600">${i.reporterName||'—'}</div><div style="font-size:12px;color:var(--t3)">${i.reporterEmail||''} ${i.reporterPhone?'· '+i.reporterPhone:''}</div><div style="font-size:11px;color:var(--t3);margin-top:8px;text-transform:uppercase;letter-spacing:.3px">Asset</div><div style="font-size:14px">${a?`<a href="#/assets/${a.id}">${a.name}</a> (${a.code})`:'Unknown'}</div><div style="font-size:11px;color:var(--t3);margin-top:8px;text-transform:uppercase;letter-spacing:.3px">Assigned To</div><div style="font-size:14px">${i.assignedTo?'<span style="color:var(--info)"><i class="fas fa-user-check me-1"></i>'+i.assignedTo+'</span>':'<span style="color:var(--t3)">Unassigned</span>'}</div></div></div>
+  ${i.aiSuggested&&i.possibleCauses?`<div class="ai-box"><div class="ai-tag"><i class="fas fa-robot"></i> AI Triage</div><div class="row g-3"><div class="col-12"><div class="af"><label>Possible Causes</label><div class="v"><ul style="margin:0;padding-left:18px;font-size:13px">${(i.possibleCauses||[]).map(c=>`<li>${c}</li>`).join('')}</ul></div></div></div><div class="col-12"><div class="af"><label>Initial Checks</label><div class="v"><ul style="margin:0;padding-left:18px;font-size:13px">${(i.initialChecks||[]).map(c=>`<li>${c}</li>`).join('')}</ul></div></div></div>${i.recurringWarning?`<div class="col-12"><div style="background:rgba(250,204,21,.06);border:1px solid rgba(250,204,21,.12);border-radius:7px;padding:10px 14px;font-size:12.5px;color:var(--warning)"><i class="fas fa-exclamation-triangle me-2"></i>${i.recurringWarning}</div></div>`:''}</div></div>`:''}</div>
+  <div class="miq-card card-glow mb-3 fade-up" style="animation-delay:.1s"><h6 class="hd mb-3" style="font-size:14px;font-weight:700">Maintenance Record</h6>${!['Resolved','Closed'].includes(i.status)?`<form id="maintForm"><div class="row g-3"><div class="col-12"><label class="form-label">Findings</label><textarea class="form-control" id="mf_find" rows="2" placeholder="What did you find?"></textarea></div><div class="col-12"><label class="form-label">Work Performed *</label><textarea class="form-control" id="mf_work" rows="2" placeholder="Describe maintenance work" required></textarea></div><div class="col-md-6"><label class="form-label">Parts Replaced</label><input type="text" class="form-control" id="mf_parts" placeholder="e.g. HDMI Cable"></div><div class="col-md-3"><label class="form-label">Parts Cost (Rs)</label><input type="number" class="form-control" id="mf_pc" min="0" value="0"></div><div class="col-md-3"><label class="form-label">Labor Cost (Rs)</label><input type="number" class="form-control" id="mf_lc" min="0" value="0"></div><div class="col-md-6"><label class="form-label">Final Condition</label><select class="form-select" id="mf_cond"><option>Good</option><option>Fair</option><option>Poor</option></select></div><div class="col-md-6"><label class="form-label">Next Service Date</label><input type="date" class="form-control" id="mf_ns"></div><div class="col-12"><label class="form-label">Evidence</label><input type="file" class="form-control" id="mf_ev" multiple accept="image/*"></div></div><div class="d-flex flex-wrap gap-2 mt-3">${allowed.includes('Resolved')?`<button type="submit" class="btn btn-accent"><i class="fas fa-check me-1"></i>Resolve</button>`:''}${allowed.map(s=>s!=='Resolved'?`<button type="button" class="btn btn-ghost" onclick="chStatus('${id}','${s}')">${s}</button>`:'').join('')}</div></form>`:`<div style="background:rgba(34,197,94,.05);border:1px solid rgba(34,197,94,.12);border-radius:10px;padding:18px;text-align:center"><i class="fas fa-check-circle d-block mb-2" style="font-size:26px;color:var(--success)"></i><div style="font-weight:700;color:var(--success);margin-bottom:6px">Issue ${i.status}</div>${i.maintenanceNotes?`<div style="font-size:13px;color:var(--t2);margin-top:10px;text-align:left;line-height:1.6">${i.maintenanceNotes}</div>`:''}${i.totalCost?`<div class="mt-3" style="font-size:13px;color:var(--t2)">Total Cost: <span class="cost-highlight">Rs.${i.totalCost.toLocaleString()}</span></div>`:''}</div><div class="d-flex gap-2 mt-3">${i.status==='Resolved'?`<button class="btn btn-success-c btn-sm" onclick="chStatus('${id}','Closed')"><i class="fas fa-lock me-1"></i>Close</button>`:''}${i.status==='Closed'?`<button class="btn btn-danger-c btn-sm" onclick="chStatus('${id}','Reopened')"><i class="fas fa-undo me-1"></i>Reopen</button>`:''}</div>`}</div></div>
+  <div class="col-lg-4"><div class="miq-card card-glow mb-3 fade-up" style="animation-delay:.15s"><h6 class="hd mb-3" style="font-size:14px;font-weight:700">Workflow</h6>${workflow.map((s,idx)=>{const done=idx<cIdx||(i.status==='Closed'&&idx<=cIdx);const cur=s===i.status;return`<div class="d-flex align-items-start gap-3 pb-3" style="${idx<5?'border-left:2px solid '+(done?'var(--success)':cur?'var(--accent)':'var(--border)')+';padding-left:16px;margin-left:6px':'border:none'}"><div style="width:14px;height:14px;border-radius:50%;background:${done?'var(--success)':cur?'var(--accent)':'var(--border)'};margin-left:-23px;margin-top:3px;flex-shrink:0;display:flex;align-items:center;justify-content:center">${done||cur?'<i class="fas fa-check" style="font-size:7px;color:#000"></i>':''}</div><div style="font-size:13px;font-weight:${cur?'700':'500'};color:${done?'var(--success)':cur?'var(--accent)':'var(--t3)'}">${s}</div></div>`;}).join('')}${i.status==='Reopened'?`<div style="margin-top:10px;padding:8px 12px;background:rgba(250,204,21,.06);border-radius:7px;font-size:12px;color:var(--warning)"><i class="fas fa-undo me-1"></i>Reopened</div>`:''}</div>
+  <div class="miq-card card-glow fade-up" style="animation-delay:.2s"><h6 class="hd mb-3" style="font-size:14px;font-weight:700">Issue History</h6>${ih.length?`<div class="tl">${ih.map(h=>{const cls=h.action.includes('Resolved')?'ok':h.action.includes('Reported')?'hl':'';const ic=h.action.includes('Reported')?'fa-flag':h.action.includes('Assigned')?'fa-user-check':h.action.includes('Inspection')?'fa-search':h.action.includes('Maintenance')?'fa-wrench':h.action.includes('Resolved')?'fa-check':h.action.includes('Reopened')?'fa-undo':'fa-circle';return`<div class="tl-item ${cls}<"><div class="tl-dot"><i class="fas ${ic}"></i></div><div class="tl-body"><div class="t">${formatDateTime(h.timestamp)}</div><div class="a">${h.action}</div><div class="d">${h.details}</div></div></div>`;}).join('')}</div>`:'<p style="font-size:13px;color:var(--t3);text-align:center">No history.</p>'}</div></div></div>`;
+}
+
+// =============================================
+// REPORT ISSUE (Public)
+// =============================================
+function openRI(assetId){
+  const a=getA(assetId);if(!a)return;
+  const c=document.getElementById('riModal');c.style.display='block';
+  c.innerHTML=`<div style="position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:2000;display:flex;align-items:center;justify-content:center;padding:20px" onclick="if(event.target===this)closeRI()"><div style="background:var(--card);border:1px solid var(--border);border-radius:16px;width:100%;max-width:600px;max-height:90vh;overflow-y:auto;padding:28px;box-shadow:var(--shadow-lg)" onclick="event.stopPropagation()"><div class="d-flex justify-content-between align-items-center mb-4"><div><h5 class="hd mb-1" style="font-size:18px">Report Issue</h5><p style="font-size:13px;color:var(--t3);margin:0">${a.name} (${a.code})</p></div><button class="btn-ghost btn-sm" onclick="closeRI()"><i class="fas fa-times"></i></button></div><form id="prForm"><div class="mb-3"><label class="form-label">Describe the problem *</label><textarea class="form-control" id="pr_comp" rows="3" required placeholder="e.g. The projector display is flickering and sometimes does not detect HDMI."></textarea></div><div id="aiResult" style="display:none"></div><div class="mb-3"><label class="form-label">Issue Title *</label><input type="text" class="form-control" id="pr_title" required></div><div class="row g-3 mb-3"><div class="col-6"><label class="form-label">Category</label><select class="form-select" id="pr_cat"><option>General</option>${['IT/AV','HVAC','Electrical','Plumbing','Mechanical','Structural','Furniture/Fixtures','Safety','Housekeeping'].map(c=>`<option>${c}</option>`).join('')}</select></div><div class="col-6"><label class="form-label">Priority</label><select class="form-select" id="pr_pri"><option>Medium</option><option>Low</option><option>High</option><option>Critical</option></select></div></div><div class="row g-3 mb-3"><div class="col-sm-4"><label class="form-label">Your Name *</label><input type="text" class="form-control" id="pr_name" required></div><div class="col-sm-4"><label class="form-label">Email</label><input type="email" class="form-control" id="pr_email"></div><div class="col-sm-4"><label class="form-label">Phone</label><input type="tel" class="form-control" id="pr_phone"></div></div><div class="mb-3"><label class="form-label">Evidence</label><input type="file" class="form-control" id="pr_ev" accept="image/*" multiple></div><button type="submit" class="btn btn-accent w-100"><i class="fas fa-paper-plane me-2"></i>Submit Issue</button></form></div></div>`;
+  let t;
+  document.getElementById('pr_comp').addEventListener('input',function(){clearTimeout(t);const v=this.value.trim();if(v.length<10){document.getElementById('aiResult').style.display='none';return;}t=setTimeout(()=>{const r=aiTriage(v,a);document.getElementById('pr_title').value=r.title;document.getElementById('pr_cat').value=r.category;document.getElementById('pr_pri').value=r.priority;document.getElementById('aiResult').style.display='block';document.getElementById('aiResult').innerHTML=`<div class="ai-box"><div class="ai-tag"><i class="fas fa-robot"></i> AI Suggestions</div><p style="font-size:11.5px;color:var(--t3);margin-bottom:12px">Review and edit before submitting.</p><div class="row g-3"><div class="col-md-6"><div class="af"><label>Title</label><div class="v">${r.title}</div></div></div><div class="col-md-3"><div class="af"><label>Category</label><div class="v">${r.category}</div></div></div><div class="col-md-3"><div class="af"><label>Priority</label><div class="v">${r.priority}</div></div></div><div class="col-12"><div class="af"><label>Possible Causes</label><div class="v"><ul style="margin:0;padding-left:18px;font-size:13px">${r.possibleCauses.map(c=>`<li>${c}</li>`).join('')}</ul></div></div></div><div class="col-12"><div class="af"><label>Initial Checks</label><div class="v"><ul style="margin:0;padding-left:18px;font-size:13px">${r.initialChecks.map(c=>`<li>${c}</li>`).join('')}</ul></div></div></div>${r.recurringWarning?`<div class="col-12"><div style="background:rgba(250,204,21,.06);border:1px solid rgba(250,204,21,.12);border-radius:7px;padding:10px;font-size:12.5px;color:var(--warning)"><i class="fas fa-exclamation-triangle me-1"></i>${r.recurringWarning}</div></div>`:''}</div></div>`;},600);});
+  document.getElementById('prForm').addEventListener('submit',async function(e){e.preventDefault();const comp=document.getElementById('pr_comp').value.trim();const title=document.getElementById('pr_title').value.trim();const cat=document.getElementById('pr_cat').value;const pri=document.getElementById('pr_pri').value;const name=document.getElementById('pr_name').value.trim();const email=document.getElementById('pr_email').value.trim();const phone=document.getElementById('pr_phone').value.trim();if(!comp||!title||!name){toast('Fill all required fields','error');return;}const tr=aiTriage(comp,a);const data={issueNumber:genIssueNum(),assetId:a.id,title,description:comp,category:cat,priority:pri,status:'Reported',reporterName:name,reporterEmail:email,reporterPhone:phone,assignedTo:'',aiSuggested:true,possibleCauses:tr.possibleCauses,initialChecks:tr.initialChecks,recurringWarning:tr.recurringWarning,userEditedAi:title!==tr.title||cat!==tr.category||pri!==tr.priority,orgName:a.orgName||(S.user?S.user.orgName:'Demo'),createdAt:Date.now(),updatedAt:Date.now(),resolvedAt:null,closedAt:null};const iid=await DB.save('issues',data);await DB.save('assets',{status:'Issue Reported'},a.id);a.status='Issue Reported';S.issues.push({id:iid,...data});await DB.save('history',{assetId:a.id,issueId:iid,actorName:name,action:'Issue Reported',details:`${title} (${data.issueNumber}) — ${pri} priority`,timestamp:Date.now(),orgName:data.orgName});S.history.push({id:'h_'+Date.now(),assetId:a.id,issueId:iid,actorName:name,action:'Issue Reported',details:`${title} (${data.issueNumber})`,timestamp:Date.now(),orgName:data.orgName});closeRI();toast(`Issue ${data.issueNumber} reported!`,'success');DB._loadData().then(()=>render());});
+}
+function closeRI(){const c=document.getElementById('riModal');if(c){c.style.display='none';c.innerHTML='';}}
+
+// =============================================
+// QR FUNCTIONS
+// =============================================
+function genQR(cid,txt,sz){const c=document.getElementById(cid);if(!c)return;c.innerHTML='';try{new QRCode(c,{text:txt,width:sz||160,height:sz||160,colorDark:'#000',colorLight:'#fff',correctLevel:QRCode.CorrectLevel.M});}catch(e){c.innerHTML='<p style="color:red;font-size:12px">QR Error</p>';}}
+function showQR(id){const a=getA(id);if(!a)return;const u=location.origin+location.pathname+'#/public/'+id;showModal('QR Asset Label',`<div class="qr-label"><div class="on">${S.user?S.user.orgName:'Organization'}</div><div class="an">${a.name}</div><div class="ac">${a.code}</div><div class="loc">${a.location}</div><div class="qri" id="qrL_QR"></div><div class="st">Scan to report an issue</div></div>`,`<button class="btn btn-ghost" onclick="closeModal()">Close</button><button class="btn btn-accent" onclick="window.print()"><i class="fas fa-print me-1"></i>Print</button><button class="btn btn-ghost" onclick="navigator.clipboard.writeText('${u}');toast('Copied!','success')"><i class="fas fa-link me-1"></i>Copy Link</button>`);setTimeout(()=>genQR('qrL_QR',u,180),100);}
+function dlQR(id,code){const a=getA(id);const u=location.origin+location.pathname+'#/public/'+id;const d=document.createElement('div');d.style.cssText='position:fixed;left:-9999px';document.body.appendChild(d);const qid='tqr_'+Date.now();d.innerHTML=`<div id="${qid}"></div>`;new QRCode(document.getElementById(qid),{text:u,width:300,height:300,colorDark:'#000',colorLight:'#fff'});setTimeout(()=>{const cv=d.querySelector('canvas');if(cv){const l=document.createElement('a');l.download=`QR_${code}.png`;l.href=cv.toDataURL();l.click();toast('Downloaded!','success');}document.body.removeChild(d);},300);}
+function bulkQRLables(){if(!S.selectedAssets.size){toast('Select assets first','error');return;}const sel=[...S.selectedAssets].map(id=>getA(id)).filter(Boolean);let html='<div style="display:grid;grid-template-columns:repeat(2,1fr);gap:20px;padding:10px">';sel.forEach((a,i)=>{const u=location.origin+location.pathname+'#/public/'+a.id;html+=`<div class="qr-label" style="font-size:11px;padding:20px"><div class="on">${S.user?S.user.orgName:'Org'}</div><div class="an" style="font-size:16px">${a.name}</div><div class="ac">${a.code}</div><div class="loc">${a.location}</div><div class="qri" id="bqr_${i}" style="padding:8px"></div><div class="st">Scan to report</div></div>`;});html+='</div>';showModal('Bulk QR Labels ('+sel.length+' assets)',html,`<button class="btn btn-ghost" onclick="closeModal()">Close</button><button class="btn btn-accent" onclick="window.print()"><i class="fas fa-print me-1"></i>Print All</button>`);sel.forEach((a,i)=>{const u=location.origin+location.pathname+'#/public/'+a.id;setTimeout(()=>genQR('bqr_'+i,u,120),100+i*50);});}
+
+// =============================================
+// EXPORT
+// =============================================
+function exportAssets(){const rows=[['Code','Name','Category','Location','Condition','Status','Model','Manufacturer','Install Date','Last Service','Next Service']];S.assets.forEach(a=>rows.push([a.code,a.name,a.category,a.location,a.condition,a.status,a.model||'',a.manufacturer||'',a.installDate||'',a.lastServiceDate||'',a.nextServiceDate||'']));const csv=rows.map(r=>r.map(c=>'"'+(c||'').replace(/"/g,'""')+'"').join(',')).join('\n');const blob=new Blob([csv],{type:'text/csv'});const url=URL.createObjectURL(blob);const l=document.createElement('a');l.href=url;l.download='MaintainIQ_Assets_'+new Date().toISOString().split('T')[0]+'.csv';l.click();URL.revokeObjectURL(url);toast('Assets exported!','success');}
+
+// =============================================
+// SELECTION
+// =============================================
+function toggleSelect(id,checked){if(checked)S.selectedAssets.add(id);else S.selectedAssets.delete(id);render();}
+function toggleSelectAll(checked){const f=getFilteredAssets();if(checked)f.forEach(a=>S.selectedAssets.add(a.id));else S.selectedAssets.clear();render();}
+function getFilteredAssets(){let f=[...S.assets];if(S.filters.search){const s=S.filters.search.toLowerCase();f=f.filter(a=>a.name.toLowerCase().includes(s)||a.code.toLowerCase().includes(s)||a.location.toLowerCase().includes(s));}if(S.filters.status)f=f.filter(a=>a.status===S.filters.status);if(S.filters.category)f=f.filter(a=>a.category===S.filters.category);return f;}
+
+// =============================================
+// FILTER
+// =============================================
+function setF(k,v){S.filters[k]=v;render();}
+
+// =============================================
+// STATUS CHANGE
+// =============================================
+async function chStatus(id,ns){
+  const i=getI(id);if(!i)return;
+  const valid={'Reported':['Assigned'],'Assigned':['Inspection Started'],'Inspection Started':['Maintenance In Progress','Waiting for Parts'],'Waiting for Parts':['Maintenance In Progress'],'Maintenance In Progress':['Resolved'],'Resolved':['Closed','Reopened'],'Reopened':['Assigned'],'Closed':[]};
+  if(!(valid[i.status]||[]).includes(ns)){toast('Invalid transition','error');return;}
+  if(ns==='Resolved'&&!i.maintenanceNotes){toast('Add maintenance notes first','error');return;}
+  if(i.status==='Closed'&&ns!=='Reopened'){toast('Reopen first','error');return;}
+  const os=i.status;
+  await DB.save('issues',{status:ns,updatedAt:Date.now()},id);i.status=ns;
+  const a=getA(i.assetId);
+  if(a){let as=a.status;if(ns==='Reported'||ns==='Assigned')as='Issue Reported';else if(ns==='Inspection Started')as='Under Inspection';else if(ns==='Maintenance In Progress'||ns==='Waiting for Parts')as='Under Maintenance';else if(ns==='Resolved'||ns==='Closed')as='Operational';else if(ns==='Reopened')as='Issue Reported';await DB.save('assets',{status:as},a.id);a.status=as;}
+  await DB.save('history',{assetId:i.assetId,issueId:id,actorName:S.user.displayName,action:`Status: ${os} → ${ns}`,details:`${i.issueNumber} — ${i.title}`,timestamp:Date.now(),orgName:S.user.orgName});
+  toast(`Status → ${ns}`,'success');await DB._loadData();render();
+}
+
+// =============================================
+// EVENT BINDING
+// =============================================
+function bindEvents(r){
+  const lf=document.getElementById('loginForm');
+  if(lf)lf.addEventListener('submit',async e=>{e.preventDefault();const em=document.getElementById('lEmail').value.trim();const pw=document.getElementById('lPass').value;if(isFBReady){try{const c=await auth.signInWithEmailAndPassword(em,pw);const d=await db.collection('users').doc(c.user.uid).get();S.user=d.exists?{uid:c.user.uid,...d.data()}:{uid:c.user.uid,displayName:c.user.displayName||em.split('@')[0],email:em,role:'technician',orgName:'My Org'};await DB.saveUser(S.user);await DB._loadData();toast('Welcome back!','success');navigate('/dashboard');}catch(er){toast(er.message,'error');}}else toast('Use Demo Login','error');});
+
+  const rf=document.getElementById('regForm');
+  if(rf)rf.addEventListener('submit',async e=>{e.preventDefault();const nm=document.getElementById('rName').value.trim();const em=document.getElementById('rEmail').value.trim();const org=document.getElementById('rOrg').value.trim();const role=document.getElementById('rRole').value;const pw=document.getElementById('rPass').value;if(isFBReady){try{const c=await auth.createUserWithEmailAndPassword(em,pw);await c.user.updateProfile({displayName:nm});S.user={uid:c.user.uid,displayName:nm,email:em,role,orgName:org};await DB.saveUser(S.user);await DB._loadData();toast('Account created!','success');navigate('/dashboard');}catch(er){toast(er.message,'error');}}else{S.user={uid:'loc_'+Date.now(),displayName:nm,email:em,role,orgName:org};await DB.saveUser(S.user);toast('Demo account created!','success');navigate('/dashboard');}});
+
+  const af=document.getElementById('assetForm');
+  if(af)af.addEventListener('submit',async e=>{e.preventDefault();const code=document.getElementById('af_code').value.trim();if(S.assets.find(a=>a.code===code&&(!r.params.id||a.id!==r.params.id))){toast('Duplicate code!','error');return;}const data={code,name:document.getElementById('af_name').value.trim(),category:document.getElementById('af_cat').value,location:document.getElementById('af_loc').value.trim(),model:document.getElementById('af_model').value.trim(),manufacturer:document.getElementById('af_mfr').value.trim(),condition:document.getElementById('af_cond').value,status:document.getElementById('af_stat').value,installDate:document.getElementById('af_inst').value,lastServiceDate:document.getElementById('af_ls').value,nextServiceDate:document.getElementById('af_ns').value,notes:document.getElementById('af_notes').value.trim(),orgName:S.user.orgName,createdBy:S.user.uid,updatedAt:Date.now()};if(r.params.id){await DB.save('assets',data,r.params.id);const idx=S.assets.findIndex(a=>a.id===r.params.id);if(idx>=0)S.assets[idx]={...S.assets[idx],...data};await DB.save('history',{assetId:r.params.id,issueId:null,actorName:S.user.displayName,action:'Asset Updated',details:`${data.name} (${data.code}) updated.`,timestamp:Date.now(),orgName:S.user.orgName});toast('Asset updated!','success');}else{data.createdAt=Date.now();data.assignedTechnician='';const id=await DB.save('assets',data);S.assets.push({id,...data});await DB.save('history',{assetId:id,issueId:null,actorName:S.user.displayName,action:'Asset Registered',details:`${data.name} registered with code ${data.code}.`,timestamp:Date.now(),orgName:S.user.orgName});toast(`Asset ${data.code} registered!`,'success');}await DB._loadData();navigate('/assets');});
+
+  const mf=document.getElementById('maintForm');
+  if(mf)mf.addEventListener('submit',async e=>{e.preventDefault();const i=getI(r.params.id);if(!i)return;const work=document.getElementById('mf_work').value.trim();if(!work){toast('Describe the work performed','error');return;}const find=document.getElementById('mf_find').value.trim();const pc=Math.max(0,parseFloat(document.getElementById('mf_pc').value)||0);const lc=Math.max(0,parseFloat(document.getElementById('mf_lc').value)||0);const ns=document.getElementById('mf_ns').value;const cd=new Date().toISOString().split('T')[0];if(ns&&ns<cd){toast('Next service date invalid','error');return;}const fc=document.getElementById('mf_cond').value;const parts=document.getElementById('mf_parts').value.trim();const tc=pc+lc;const summary=aiSummary(work,find,parts,getA(i.assetId)?.name||'Asset');const ud={status:'Resolved',maintenanceNotes:summary,inspectionFindings:find,workPerformed:work,partsReplaced:parts,partsCost:pc,laborCost:lc,totalCost:tc,finalCondition:fc,nextServiceDate:ns,resolvedAt:Date.now(),updatedAt:Date.now()};await DB.save('issues',ud,i.id);Object.assign(i,ud);const a=getA(i.assetId);if(a){await DB.save('assets',{status:'Operational',condition:fc,lastServiceDate:cd,nextServiceDate:ns||a.nextServiceDate},a.id);a.status='Operational';a.condition=fc;a.lastServiceDate=cd;if(ns)a.nextServiceDate=ns;}await DB.save('history',{assetId:i.assetId,issueId:i.id,actorName:S.user.displayName,action:'Maintenance Completed',details:`${work}${parts?' (Parts: '+parts+')':''} — Rs.${tc}`,timestamp:Date.now(),orgName:S.user.orgName});await DB.save('history',{assetId:i.assetId,issueId:i.id,actorName:S.user.displayName,action:'Issue Resolved',details:`${i.issueNumber} — ${i.title}`,timestamp:Date.now(),orgName:S.user.orgName});toast(`${i.issueNumber} resolved!`,'success');await DB._loadData();render();});
+
+  const as=document.getElementById('aSearch');if(as)as.addEventListener('input',function(){S.filters.search=this.value;dynRender('assets');});
+  const acf=document.getElementById('aCatFilter');if(acf)acf.addEventListener('change',function(){S.filters.category=this.value;dynRender('assets');});
+  const is=document.getElementById('iSearch');if(is)is.addEventListener('input',function(){S.filters.search=this.value;dynRender('issues');});
+
+  if(r.page==='assetDetail'&&r.params.id){const a=getA(r.params.id);if(a){const u=location.origin+location.pathname+'#/public/'+a.id;setTimeout(()=>genQR('qrD_'+a.id,u,160),100);}}
+}
+
+function bindPubEvents(){}
+function dynRender(page){const c=document.querySelector('.content');if(!c)return;if(page==='assets')c.innerHTML=renderAssets();else if(page==='issues')c.innerHTML=renderIssues();const el=page==='assets'?document.getElementById('aSearch'):document.getElementById('iSearch');if(el){el.focus();el.setSelectionRange(el.value.length,el.value.length);}}
+
+async function handleLogout(){if(isFBReady)await auth.signOut();S.user=null;localStorage.removeItem('miq_user');navigate('/login');}
+function demoLogin(role){const u={admin:{uid:'da',displayName:'Admin User',email:'admin@maintainiq.pk',role:'admin',orgName:'SMIT Campus'},technician:{uid:'dt',displayName:'Ali Technician',email:'ali@maintainiq.pk',role:'technician',orgName:'SMIT Campus'}};S.user=u[role];DB.saveUser(S.user).then(()=>{DB._loadData().then(()=>{toast(`Logged in as ${role}`,'success');navigate('/dashboard');});});}
+
+// =============================================
+// KEYBOARD SHORTCUTS
+// =============================================
+document.addEventListener('keydown',e=>{
+  if(!S.user)return;if(e.target.tagName==='INPUT'||e.target.tagName==='TEXTAREA'||e.target.tagName==='SELECT')return;
+  if(e.key==='?'||e.key==='/'){e.preventDefault();showModal('Keyboard Shortcuts',`<div class="row g-3">${[['G then D','Go to Dashboard','/dashboard'],['G then A','Go to Assets','/assets'],['G then I','Go to Issues','/issues'],['G then N','Register Asset','/assets/new'],['T','Toggle Theme',''],['N','Toggle Notifications',''],['Escape','Close Modal','']].map(([k,d])=>`<div class="col-6"><div class="d-flex align-items-center gap-3 p-3" style="background:var(--bg2);border-radius:8px"><div class="d-flex gap-1">${k.split(' ').map(x=>`<kbd class="kbd">${x}</kbd>`).join('')}</div><span style="font-size:13px;color:var(--t2)">${d}</span></div></div>`).join('')}</div>`);return;}
+  if(e.key==='t'||e.key==='T'){toggleTheme();return;}
+  if(e.key==='n'||e.key==='N'){toggleNotif();return;}
+  if(e.key==='Escape'){closeModal();closeRI();return;}
+});
+
+// =============================================
+// INIT
+// =============================================
+seedData();window.addEventListener('hashchange',render);DB.init();
+</script>
+</body>
+</html>
